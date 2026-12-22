@@ -144,6 +144,7 @@
     directoryLoading: '加载中...',
     directoryLoadFailed: '加载失败，请刷新后重试',
     directoryEmpty: '这里什么都没有',
+    emptyDirectoryUploadAction: '点击此处上传文件',
     openSortOptions: '打开排序选项',
     openSortOptionsWithCurrent: '打开排序选项（当前：{label}）',
     sortAscending: '升序',

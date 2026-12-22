@@ -50,14 +50,25 @@
                 type="button"
                 class="icon-action"
                 :aria-label="t('fileDisk.openUploadDialog')"
-                @click="openUploadDialog"
+                @click="openUploadDialog('Dir')"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
                   <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
                   <path d="M7 9l5 -5l5 5" />
                   <path d="M12 4l0 12" />
                 </svg>
               </button>
+              <!-- Mobile sort trigger -->
               <button
                 type="button"
                 class="icon-action mobile-sort-trigger"
@@ -66,7 +77,17 @@
                 :title="mobile_sort_trigger_label"
                 @click="openMobileSortSheet"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
                   <path d="M14 9l3 -3l3 3" />
                   <path d="M5 5.5a.5 .5 0 0 1 .5 -.5h4a.5 .5 0 0 1 .5 .5v4a.5 .5 0 0 1 -.5 .5h-4a.5 .5 0 0 1 -.5 -.5l0 -4" />
                   <path d="M5 14.5a.5 .5 0 0 1 .5 -.5h4a.5 .5 0 0 1 .5 .5v4a.5 .5 0 0 1 -.5 .5h-4a.5 .5 0 0 1 -.5 -.5l0 -4" />
@@ -80,7 +101,18 @@
                 :disabled="!can_go_parent_directory"
                 @click="goToParentDirectory"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="icon-action__svg"
+                >
                   <path d="M12 5l0 14" />
                   <path d="M18 11l-6 -6" />
                   <path d="M6 11l6 -6" />
@@ -92,7 +124,17 @@
                 :aria-label="t('fileDisk.refreshDirectory')"
                 @click="refreshCurrentPath"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
                   <path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" />
                   <path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" />
                 </svg>
@@ -135,7 +177,6 @@
               </div>
             </div>
           </el-drawer>
-
           <div
             v-if="show_directory_feedback"
             class="directory-feedback"
@@ -147,6 +188,37 @@
             <div class="directory-feedback__message">
               {{ directory_feedback_message }}
             </div>
+
+            <!-- 仅当目录确实为空时显示文件上传入口 -->
+            <button
+              v-if="directory_feedback_tone === 'directory-feedback--empty'"
+              type="button"
+              class="disk-dialog-button disk-dialog-button--accent directory-empty-upload"
+              :aria-label="t('fileDisk.emptyDirectoryUploadAction')"
+              :title="t('fileDisk.emptyDirectoryUploadAction')"
+              @click="openUploadDialog('File')"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
+                <path d="M7 9l5 -5l5 5" />
+                <path d="M12 4l0 12" />
+              </svg>
+
+              <span>
+                {{ t('fileDisk.emptyDirectoryUploadAction') }}
+              </span>
+            </button>
 
             <div
               v-if="directory_feedback_detail"
@@ -1468,7 +1540,18 @@ export default {
       releaseDiskModalBodyLockIfIdle();
     }
 
-    const openUploadDialog = () => {
+    const openUploadDialog = (initialSelection = 'Dir') => {
+      // 防止弹窗已经打开或上传正在进行时重复打开。
+      if (upload_dialog_visible.value || isUploading.value) {
+        return;
+      }
+
+      // 根据入口决定初始模式。
+      // 只有明确指定 File 才进入文件上传模式。
+      selection_value.value = initialSelection === 'File'
+        ? 'File'
+        : 'Dir';
+
       upload_dialog_visible.value = true;
     }
 
@@ -3946,6 +4029,159 @@ div.content-field.login-reminder-field {
   .disk-simple-card__icon {
     width: 2.5rem;
     height: 2.5rem;
+  }
+}
+
+/* Empty directory upload action */
+.directory-empty-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 0.4rem;
+
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.15rem;
+
+  margin-top: 4px;
+  padding: 0.44rem 0.78rem;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--accent-strong) 22%,
+    var(--border-accent)
+  );
+  border-radius: 999px;
+
+  background: color-mix(
+    in srgb,
+    var(--accent) 7%,
+    var(--surface-card-strong)
+  );
+  color: var(--accent-strong);
+
+  box-shadow: 0 1px 3px color-mix(
+    in srgb,
+    var(--accent-soft) 26%,
+    transparent
+  );
+
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+
+  text-align: center;
+  white-space: normal;
+  cursor: pointer;
+
+  -webkit-tap-highlight-color: transparent;
+
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms ease,
+    background 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.directory-empty-upload span {
+  min-width: 0;
+}
+
+.directory-empty-upload svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+
+  transition: transform 160ms ease;
+}
+
+/* Hover feedback: desktop */
+@media (hover: hover) and (pointer: fine) {
+  .directory-empty-upload:hover {
+    transform: translateY(-1px);
+
+    border-color: color-mix(
+      in srgb,
+      var(--accent-strong) 42%,
+      var(--border-accent)
+    );
+
+    background: color-mix(
+      in srgb,
+      var(--accent) 11%,
+      var(--surface-soft-hover)
+    );
+
+    box-shadow: 0 4px 10px color-mix(
+      in srgb,
+      var(--accent-soft) 34%,
+      transparent
+    );
+  }
+
+  .directory-empty-upload:hover svg {
+    transform: translateY(-1px);
+  }
+}
+
+/* Press feedback */
+.directory-empty-upload:active {
+  transform: translateY(0) scale(0.98);
+
+  box-shadow: 0 1px 2px color-mix(
+    in srgb,
+    var(--accent-soft) 24%,
+    transparent
+  );
+}
+
+/* Keyboard accessibility */
+.directory-empty-upload:focus-visible {
+  outline: none;
+
+  box-shadow:
+    0 0 0 3px color-mix(
+      in srgb,
+      var(--accent-soft) 75%,
+      transparent
+    ),
+    0 2px 6px color-mix(
+      in srgb,
+      var(--accent-soft) 28%,
+      transparent
+    );
+}
+
+/* Mobile: keep the button compact instead of stretching across a row */
+@media (max-width: 640px) {
+  .directory-empty-upload {
+    align-self: center;
+
+    width: auto;
+    max-width: 100%;
+    min-height: 2.05rem;
+
+    padding: 0.4rem 0.7rem;
+    gap: 0.38rem;
+
+    font-size: 0.76rem;
+  }
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .directory-empty-upload,
+  .directory-empty-upload svg {
+    transition: none;
+  }
+
+  .directory-empty-upload:hover,
+  .directory-empty-upload:active,
+  .directory-empty-upload:hover svg {
+    transform: none;
   }
 }
 </style>

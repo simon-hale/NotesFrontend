@@ -144,6 +144,7 @@
     directoryLoading: 'Loading...',
     directoryLoadFailed: 'Failed to load. Please refresh and try again.',
     directoryEmpty: 'There is nothing here.',
+    emptyDirectoryUploadAction: 'Click here to upload files',
     openSortOptions: 'Open sort options',
     openSortOptionsWithCurrent: 'Open sort options (current: {label})',
     sortAscending: 'Ascending',
