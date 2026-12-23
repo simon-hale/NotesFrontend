@@ -22,6 +22,7 @@ import {
 import 'element-plus/dist/index.css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/theme.css'
+import './styles/motion.css'
 import { applyThemeToDocument, getStoredTheme } from './utils/theme'
 import { configureHttp } from './utils/http'
 

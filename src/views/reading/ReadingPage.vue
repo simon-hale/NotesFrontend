@@ -4,7 +4,8 @@
       :class="['container content-field reading-page', { 'reading-page--navbar-hidden': !show_navbar }]"
       v-show="is_logined"
     >
-      <div class="viewer-shell" :style="{ minHeight: content_height }">
+      <div class="viewer-shell" :style="{ minHeight: content_height }" :aria-busy="isPreviewLoading">
+        <span v-if="previewHint" class="notes-busy-line" aria-hidden="true"></span>
         <component
           :is="pdfViewerComponent"
           v-if="pdfViewerComponent && pdf_url"
@@ -22,8 +23,7 @@
           aria-live="polite"
           aria-atomic="true"
         >
-          <span class="reading-loading-state__spinner" aria-hidden="true"></span>
-          <span class="reading-loading-state__text">{{ loadingPreviewLabel }}</span>
+          <span v-if="previewHint" class="reading-loading-state__text">{{ loadingPreviewLabel }}</span>
         </div>
         <div
           v-else-if="preview_error_message"
@@ -104,6 +104,10 @@
             size="small"
             round
             :icon="Picture"
+            :title="t('reading.imageBox')"
+            :aria-label="t('reading.imageBox')"
+            :aria-pressed="imageDialogVisible"
+            aria-haspopup="dialog"
             :class="['toolbar-button', '!ml-0', { 'toolbar-button--active': imageDialogVisible }]"
             @click="imageDialogVisible = !imageDialogVisible"
           />
@@ -117,8 +121,21 @@
             :aria-pressed="isFullscreen"
             @click="toggleFullscreen"
           />
-          <el-button size="small" :icon="show_navbar ? ArrowUp : ArrowDown" class="toolbar-button" @click="show_navbar ? unshowNavbar() : showNavbar()" circle />
-          <el-button size="small" :icon="RefreshRight" class="toolbar-button" :disabled="!has_selected_file || isPreviewLoading || isPdfRendering || isOfficeRendering" @click="getFileURL" circle />
+          <el-button
+            size="small" circle class="toolbar-button"
+            :icon="show_navbar ? ArrowUp : ArrowDown"
+            :title="t(show_navbar ? 'reading.hideNav' : 'reading.showNav')"
+            :aria-label="t(show_navbar ? 'reading.hideNav' : 'reading.showNav')"
+            @click="show_navbar ? unshowNavbar() : showNavbar()"
+          />
+          <el-button
+            size="small" circle class="toolbar-button"
+            :icon="RefreshRight"
+            :title="t('reading.refresh')"
+            :aria-label="t('reading.refresh')"
+            :disabled="!has_selected_file || isPreviewLoading || isPdfRendering || isOfficeRendering"
+            @click="getFileURL"
+          />
         </div>
       </div>
 
@@ -179,6 +196,7 @@
 </template>
 
 <script>
+import { useBusyHint } from '@/utils/motion';
 import LoginReminder from '@/components/account/LoginReminder.vue';
 import { RefreshRight, Picture, ArrowUp, ArrowDown, FullScreen } from '@element-plus/icons-vue'
 import { computed, ref, shallowRef, onActivated, onDeactivated, onBeforeUnmount, nextTick, watch } from 'vue';
@@ -233,6 +251,7 @@ export default {
     let readingPageRef = ref(null);
     let toolbarRef = ref(null);
     let isPageActive = ref(false);
+    const previewHint = useBusyHint(computed(() => isPageActive.value && isPreviewLoading.value));
     let isFullscreen = ref(false);
 
     const IMAGE_BOX_Z_INDEX = 3000;
@@ -414,7 +433,8 @@ export default {
       const paddingBottom = pageStyles ? Number.parseFloat(pageStyles.paddingBottom) || 0 : 0;
       const gap = pageStyles ? Number.parseFloat(pageStyles.rowGap || pageStyles.gap) || 0 : 0;
       const availableHeight = viewportHeight - pageTop - paddingTop - paddingBottom - toolbarHeight - gap - 4;
-      const minimumHeight = window.innerWidth <= 480 ? 200 : window.innerWidth <= 768 ? 220 : 300;
+      // Let the preview shrink on short landscape screens so the footer stays visible.
+      const minimumHeight = Math.min(200, Math.floor(viewportHeight * 0.45));
       content_height.value = `${Math.max(minimumHeight, Math.floor(availableHeight))}px`;
     }
 
@@ -1220,7 +1240,7 @@ export default {
       wordViewerComponent,
       excelViewerComponent,
       pptViewerComponent,
-      isPreviewLoading,
+      isPreviewLoading, previewHint,
       isPdfRendering,
       isOfficeRendering,
       officeRequestOptions,
@@ -1285,11 +1305,10 @@ div.content-field.login-reminder-field {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 5px 8px 5px 10px;
   border: 1px solid var(--border-soft);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--reading-toolbar-bg);
 }
 
@@ -1300,13 +1319,20 @@ div.content-field.login-reminder-field {
 .toolbar-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 5px;
   flex-shrink: 0;
 }
 
 .toolbar-button {
   margin-left: 0 !important;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 15px;
+  --el-button-disabled-bg-color: var(--surface-soft);
+  --el-button-disabled-border-color: var(--border-soft);
+  --el-button-disabled-text-color: var(--text-muted);
   --el-button-bg-color: color-mix(in srgb, var(--reading-toolbar-bg) 92%, transparent);
   --el-button-border-color: var(--border-soft);
   --el-button-text-color: var(--text-secondary);
@@ -1317,17 +1343,12 @@ div.content-field.login-reminder-field {
   --el-button-active-border-color: var(--border-accent);
   --el-button-active-text-color: var(--accent-strong);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 72%, transparent);
-  transition:
-    transform 0.16s ease,
-    box-shadow 0.16s ease,
-    border-color 0.16s ease,
-    background-color 0.16s ease,
-    color 0.16s ease;
 }
 
-.toolbar-button:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-accent);
+@media (hover: hover) {
+  .toolbar-button:hover {
+    box-shadow: var(--shadow-accent);
+  }
 }
 
 .toolbar-button:focus-visible {
@@ -1351,28 +1372,22 @@ div.content-field.login-reminder-field {
     var(--shadow-accent);
 }
 
-.toolbar-button--active:hover,
-.toolbar-button--active:focus-visible {
-  transform: translateY(-1px);
-}
-
 .reading-title-wrap {
   min-width: 0;
-  flex: 1 1 18rem;
+  flex: 1 1 auto;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
 .reading-title {
   min-width: 0;
-  flex: 1 1 14rem;
+  flex: 1 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.95rem;
+  font-size: .875rem;
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -1383,12 +1398,13 @@ div.content-field.login-reminder-field {
   border: 1px solid var(--border-soft);
   border-radius: 999px;
   background: var(--surface-card-muted);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 0.76rem;
   white-space: nowrap;
 }
 
 .viewer-shell {
+  position: relative;
   overflow: hidden;
   border: 1px solid var(--border-muted);
   border-radius: 16px;
@@ -1414,15 +1430,6 @@ div.content-field.login-reminder-field {
   padding: 40px 24px;
   text-align: center;
   background: var(--reading-empty-bg);
-}
-
-.reading-loading-state__spinner {
-  width: 34px;
-  height: 34px;
-  border: 3px solid color-mix(in srgb, var(--border-soft) 80%, transparent);
-  border-top-color: var(--accent-strong);
-  border-radius: 999px;
-  animation: reading-spinner 0.9s linear infinite;
 }
 
 .reading-loading-state__text {
@@ -1458,14 +1465,14 @@ div.content-field.login-reminder-field {
     var(--danger) 8%,
     var(--surface-card-muted)
   );
-  color: var(--danger);
+  color: var(--notes-error);
   font-size: 1.15rem;
   font-weight: 800;
 }
 
 .preview-error-state__text {
   max-width: min(100%, 36rem);
-  color: var(--danger);
+  color: var(--notes-error);
   font-size: 0.92rem;
   line-height: 1.5;
 }
@@ -1489,7 +1496,7 @@ div.content-field.login-reminder-field {
   height: 56px;
   border-radius: 16px;
   background: var(--surface-soft);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .empty-text {
@@ -1498,12 +1505,12 @@ div.content-field.login-reminder-field {
   letter-spacing: 0.2px;
 }
 
-.resizable-dialog {
-  max-width: 90vw;
-}
-
-.resizable-dialog .el-dialog__body {
-  padding: 0 !important;
+@media (hover: none) {
+  .toolbar-button {
+    --el-button-hover-bg-color: var(--el-button-bg-color);
+    --el-button-hover-border-color: var(--el-button-border-color);
+    --el-button-hover-text-color: var(--el-button-text-color);
+  }
 }
 
 .paste-area {
@@ -1561,20 +1568,10 @@ div.content-field.login-reminder-field {
 
 .empty-holder__description {
   margin: 0;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   text-align: center;
   overflow-wrap: anywhere;
   word-break: break-word;
-}
-
-@keyframes reading-spinner {
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 @media (max-width: 768px) {
@@ -1586,51 +1583,36 @@ div.content-field.login-reminder-field {
     padding: 6px;
   }
 
-  .reading-toolbar {
-    padding: 7px 8px;
-    flex-wrap: nowrap;
-  }
+  .file-tip { display: none; }
+}
 
-  .toolbar-actions {
-    flex-wrap: nowrap;
+@media (max-width: 767px), (any-pointer: coarse) {
+  .reading-toolbar {
+    padding: 1px 4px 1px 10px;
     gap: 4px;
   }
 
-  .reading-title-wrap {
-    flex: 1 1 auto;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 0;
-  }
+  .toolbar-actions { gap: 0; }
 
-  .reading-title {
-    flex: 1 1 auto;
-    font-size: 0.9rem;
-  }
-
-  .file-tip {
-    font-size: 0.74rem;
-    display: none;
+  /* The shared touch rules keep each button 44px wide and high. */
+  .reading-toolbar .toolbar-actions .toolbar-button {
+    border-width: 6px;
   }
 }
 
 @media (max-width: 480px) {
-  .toolbar-actions {
-    justify-content: flex-end;
+  .reading-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+    font-size: .8125rem;
   }
+}
 
-  .reading-toolbar {
-    padding: 6px 7px;
-    gap: 6px;
-  }
-
-  .toolbar-button {
-    transform: scale(0.94);
-    transform-origin: center;
-  }
-
-  .paste-area {
-    min-height: min(50vh, 24rem);
-  }
+@media (max-height: 480px) and (orientation: landscape) {
+  .file-tip { display: none; }
 }
 </style>

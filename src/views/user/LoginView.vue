@@ -5,15 +5,23 @@
                 <form class="login-form" @submit.prevent>
                     <div class="mb-3">
                         <label for="username" class="form-label">{{ t('auth.username') }}</label>
-                        <input v-model="username" type="text" class="form-control login-input" id="username">
+                        <input v-model="username" type="text" class="form-control login-input" id="username" autocomplete="username">
                     </div>
                     <div class="mb-3">
                         <label for="password" class="form-label">{{ t('auth.password') }}</label>
-                        <input v-model="password" type="password" class="form-control login-input" id="password">
+                        <input v-model="password" type="password" class="form-control login-input" id="password" autocomplete="current-password">
                     </div>
                     <el-checkbox v-model="autoLoginSelector" name="type" class="auto-login-checkbox">{{ t('auth.autoLogin') }}</el-checkbox>
-                    <div class="warning-message">{{ error_message }}</div>
-                    <button v-on:click.prevent="login" class="btn btn-primary login-button" :disabled="username === '' || password === ''">{{ t('auth.loginButton') }}</button>
+                    <div class="warning-message" role="alert">{{ error_message }}</div>
+                    <button
+                        v-on:click.prevent="login"
+                        class="btn btn-primary login-button notes-submit"
+                        :aria-busy="pending"
+                        :disabled="pending || username === '' || password === ''"
+                    >
+                        {{ t('auth.loginButton') }}
+                        <span v-if="busyHint" class="notes-busy-line" aria-hidden="true"></span>
+                    </button>
                 </form>
             </div>
         </div>
@@ -21,6 +29,7 @@
 </template>
 
 <script>
+import { useBusyHint } from '@/utils/motion';
 import { ref } from 'vue';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
@@ -38,9 +47,12 @@ export default {
         let username = ref('');
         let password = ref('');
         let error_message = ref('');
+        const pending = ref(false);
+        const busyHint = useBusyHint(pending);
 
         const submitLogin = () => {
             $.ajax({
+                complete() { pending.value = false; },
                 url: `${BASE_URL}/api/user/login/`,
                 type: "POST",
                 data: {
@@ -69,8 +81,9 @@ export default {
         }
 
         const login = () => {
-            if (username.value === '' || password.value === '') return;
+            if (pending.value || username.value === '' || password.value === '') return;
 
+            pending.value = true;
             error_message.value = '';
 
             $.ajax({
@@ -81,6 +94,7 @@ export default {
                     submitLogin();
                 },
                 error(resp) {
+                    pending.value = false;
                     error_message.value =
                         getHttpErrorMessage(t, resp.status);
                 }
@@ -92,7 +106,7 @@ export default {
             t,
             username,
             password,
-            error_message,
+            error_message, pending, busyHint,
             login,
         }
     }
@@ -132,6 +146,7 @@ export default {
     color: var(--text-secondary);
     --el-checkbox-text-color: var(--text-secondary);
     --el-checkbox-checked-text-color: var(--text-primary);
+    --el-checkbox-checked-icon-color: var(--accent-contrast);
     --el-checkbox-input-border-color-hover: var(--border-accent);
 }
 
@@ -154,11 +169,12 @@ export default {
     height: 16px;
     border-color: var(--border-strong);
     background-color: var(--surface-card-strong);
-    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-:deep(.auto-login-checkbox:hover .el-checkbox__inner) {
-    border-color: var(--border-accent);
+@media (hover: hover) {
+  :deep(.auto-login-checkbox:hover .el-checkbox__inner) {
+      border-color: var(--border-accent);
+  }
 }
 
 :deep(.auto-login-checkbox .el-checkbox__input.is-checked .el-checkbox__inner),
@@ -176,7 +192,7 @@ export default {
 }
 
 .warning-message {
-    color: var(--danger);
+    color: var(--notes-error);
     min-height: 24px;
     margin-bottom: 10px;
     font-size: 0.92rem;
@@ -204,10 +220,8 @@ export default {
         inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 72%, transparent);
     backdrop-filter: blur(18px) saturate(155%);
     -webkit-backdrop-filter: blur(18px) saturate(155%);
-    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
-.login-button:hover,
 .login-button:focus-visible {
     border-color: color-mix(in srgb, var(--accent-strong) 40%, var(--border-accent));
     background: linear-gradient(
@@ -216,16 +230,29 @@ export default {
         color-mix(in srgb, var(--surface-overlay) 96%, transparent) 44%,
         color-mix(in srgb, var(--surface-accent-strong) 86%, transparent) 100%
     );
-    color: var(--accent-strong);
-    filter: saturate(1.03) brightness(1.02);
-    transform: translateY(-1px);
+    color: var(--text-accent);
     box-shadow:
         0 16px 30px color-mix(in srgb, var(--accent-soft) 72%, transparent),
         inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 80%, transparent);
 }
 
+@media (hover: hover) {
+  .login-button:hover {
+      border-color: color-mix(in srgb, var(--accent-strong) 40%, var(--border-accent));
+      background: linear-gradient(
+          135deg,
+          color-mix(in srgb, var(--surface-card-strong) 88%, transparent) 0%,
+          color-mix(in srgb, var(--surface-overlay) 96%, transparent) 44%,
+          color-mix(in srgb, var(--surface-accent-strong) 86%, transparent) 100%
+      );
+      color: var(--text-accent);
+      box-shadow:
+          0 16px 30px color-mix(in srgb, var(--accent-soft) 72%, transparent),
+          inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 80%, transparent);
+  }
+}
+
 .login-button:active {
-    transform: translateY(0);
     background: linear-gradient(
         135deg,
         color-mix(in srgb, var(--surface-card-strong) 76%, transparent) 0%,

@@ -92,6 +92,7 @@
   --account-action-close-shadow-hover:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
     0 10px 22px rgba(31, 41, 55, 0.1);
+  --notes-error: color-mix(in srgb, var(--danger) 74%, var(--text-primary));
   --app-message-offset: 86px;
   --app-message-right: 24px;
   --close-filter: none;
@@ -465,7 +466,6 @@ body {
   background-color: var(--page-base);
   background-attachment: fixed;
   color: var(--text-primary);
-  transition: background 0.25s ease, color 0.25s ease;
 }
 
 body,
@@ -549,8 +549,10 @@ a {
   color: var(--text-faint);
 }
 
-.el-message.app-message .el-message__closeBtn:hover {
-  color: var(--text-primary);
+@media (hover: hover) {
+  .el-message.app-message .el-message__closeBtn:hover {
+    color: var(--text-primary);
+  }
 }
 
 .el-message.app-message.el-message--success {
@@ -659,7 +661,6 @@ a {
   border-color: var(--border-strong);
   -webkit-box-shadow: 0 0 0 1000px var(--surface-card-strong) inset;
   box-shadow: 0 0 0 1000px var(--surface-card-strong) inset;
-  transition: background-color 9999s ease-in-out 0s, color 9999s ease-in-out 0s;
 }
 
 .form-control:-webkit-autofill:focus,
@@ -687,17 +688,6 @@ a {
   --bs-btn-font-weight: 700;
   --bs-btn-focus-box-shadow: 0 0 0 0.25rem var(--account-action-focus-ring, var(--accent-soft));
   min-width: 140px;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.15s ease;
-}
-
-.account-action-button:hover,
-.account-action-button:focus-visible {
-  transform: translateY(-1px);
 }
 
 .account-action-button--accent {
@@ -749,7 +739,12 @@ a {
   box-shadow: var(--account-action-close-shadow);
 }
 
-.account-action-button--close:hover,
+@media (hover: hover) {
+  .account-action-button--close:hover {
+    box-shadow: var(--account-action-close-shadow-hover);
+  }
+}
+
 .account-action-button--close:focus-visible {
   box-shadow: var(--account-action-close-shadow-hover);
 }
@@ -865,4 +860,40 @@ a {
 :root[data-theme-mode='dark'] .hljs {
   background: var(--surface-card-muted) !important;
   color: var(--text-primary) !important;
+}
+
+/* The lazy GitHub stylesheet follows the OS. Give the site palette precedence. */
+.reading-page .markdown-body {
+  color-scheme: inherit;
+  --fgColor-default: var(--text-primary);
+  --fgColor-muted: var(--text-secondary);
+  --fgColor-accent: var(--text-accent);
+  --bgColor-default: var(--reading-viewer-bg);
+  --bgColor-muted: var(--surface-card-muted);
+  --bgColor-neutral-muted: var(--surface-soft);
+  --bgColor-attention-muted: var(--warning-pill);
+  --borderColor-default: var(--border-strong);
+  --borderColor-muted: var(--border-soft);
+  --borderColor-neutral-muted: var(--border-strong);
+  --focus-outlineColor: var(--text-accent);
+}
+.reading-page .markdown-body blockquote { color: var(--text-secondary); }
+.reading-page .markdown-body a { color: var(--text-accent); text-decoration: underline; }
+.reading-page .markdown-body table th { background-color: var(--surface-accent); }
+.reading-page .markdown-body table tr { background-color: var(--reading-viewer-bg); }
+.reading-page .markdown-body table tr:nth-child(even) { background-color: var(--surface-card-muted); }
+
+:root[data-theme-mode='dark'] .markdown-body .hljs [class*="hljs-"] {
+  color: var(--text-primary);
+  background-color: transparent;
+}
+:root[data-theme-mode='dark'] .markdown-body .hljs :is(.hljs-comment, .hljs-quote) {
+  color: var(--text-secondary);
+  font-style: italic;
+}
+:root[data-theme-mode='dark'] .markdown-body .hljs :is(.hljs-keyword, .hljs-type, .hljs-name, .hljs-title, .hljs-attr) {
+  color: var(--accent);
+}
+:root[data-theme-mode='dark'] .markdown-body .hljs :is(.hljs-string, .hljs-number, .hljs-literal, .hljs-regexp) {
+  color: color-mix(in srgb, var(--success) 45%, var(--text-primary));
 }

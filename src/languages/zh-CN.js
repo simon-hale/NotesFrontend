@@ -27,6 +27,7 @@
     },
   },
   nav: {
+    primary: '主导航',
     title: '笔记空间',
     disk: '云盘',
     read: '阅读',
@@ -103,6 +104,7 @@
     confirmSecond: '确认删除',
   },
   fileDisk: {
+    path: '当前路径',
     root: '根目录',
     uploadDialogCreateTitle: '创建',
     uploadDialogUploadTitle: '上传',
@@ -141,7 +143,7 @@
     invalidDirectoryName: '该名称不允许使用',
     deleted: '已删除',
     renamed: '已重命名',
-    directoryLoading: '加载中...',
+    directoryLoading: '加载中…',
     directoryLoadFailed: '加载失败，请刷新后重试',
     directoryEmpty: '这里什么都没有',
     emptyDirectoryUploadAction: '点击此处上传文件',
@@ -171,9 +173,12 @@
     downloadStarted: '已开始下载',
   },
   reading: {
+    hideNav: '隐藏导航栏',
+    showNav: '显示导航栏',
+    refresh: '刷新预览',
     emptyState: '请选择一个文件开始阅读',
     fileTip: '仅支持 PDF、Office 和 Markdown',
-    loadingPreview: '正在准备预览...',
+    loadingPreview: '正在准备预览…',
     imageBox: '图片盒子',
     enterFullscreen: '进入全屏',
     exitFullscreen: '退出全屏',

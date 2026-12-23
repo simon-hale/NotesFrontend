@@ -1,11 +1,21 @@
 <template>
   <div :class="['app-shell', { 'app-shell--reading': is_reading_route }]">
-    <NavBar></NavBar>
-    <router-view v-slot="{ Component }">
-      <keep-alive include="ReadingPage">
-        <component :is="Component" />
-      </keep-alive>
-    </router-view>
+    <NavBar :class="{ 'notes-nav-in': navIntro }" />
+    <div v-if="sessionHint" class="session-progress" aria-hidden="true">
+      <span class="notes-busy-line"></span>
+    </div>
+    <main
+      class="notes-view"
+      :class="[phase, { 'notes-checking': checkingSession }]"
+      :style="timeline"
+      @animationend.self="end"
+    >
+      <router-view v-slot="{ Component }">
+        <keep-alive include="ReadingPage">
+          <component :is="Component" />
+        </keep-alive>
+      </router-view>
+    </main>
   </div>
 </template>
 
@@ -13,6 +23,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useStore } from 'vuex';
+import { useViewMotion } from './utils/motion';
 import NavBar from './components/NavBar.vue';
 import { applyThemeToDocument } from './utils/theme';
 import ElMessage from '@/utils/message';
@@ -30,6 +41,7 @@ export default {
     const store = useStore();
     const route = useRoute();
     const { t } = useI18n();
+    const { navIntro, checkingSession, sessionHint, sessionReady, timeline, phase, end } = useViewMotion(route);
     const theme_state = computed(() => store.state.theme);
     const show_navbar = computed(() => store.state.navbar.show_navbar);
     const is_reading_route = computed(() => route.name === 'readingpage');
@@ -64,8 +76,16 @@ export default {
     };
 
     watch(() => [theme_state.value.palette, theme_state.value.mode], ([palette, mode]) => {
-      applyThemeToDocument({ palette, mode });
-    }, { immediate: true });
+      const root = document.documentElement;
+      root.setAttribute('data-notes-theme-change', '');
+      try {
+        applyThemeToDocument({ palette, mode });
+        // Flush the new palette once, before restoring control transitions.
+        void root.offsetWidth;
+      } finally {
+        root.removeAttribute('data-notes-theme-change');
+      }
+    }, { immediate: true, flush: 'post' });
 
     watch(show_navbar, () => {
       scheduleMessageViewportMetrics();
@@ -79,6 +99,7 @@ export default {
       $.ajax({
         url: `${BASE_URL}/api/user/auto-login/`,
         type: "POST",
+        complete: sessionReady,
         success(resp) {
           if (resp.error_message === "success") {
             const is_logined = true;
@@ -124,6 +145,7 @@ export default {
 
     return {
       is_reading_route,
+      navIntro, checkingSession, sessionHint, timeline, phase, end,
     };
   },
 }
@@ -135,6 +157,8 @@ export default {
   min-height: 100vh;
   padding-bottom: 18px;
 }
+
+.session-progress { position: relative; pointer-events: none; }
 
 .app-shell--reading {
   padding-bottom: 0;

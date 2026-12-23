@@ -1,0 +1,298 @@
+/* Notes · 统一动效。默认即时，只有允许动态效果的指针交互才启用位移。 */
+:root {
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-in: cubic-bezier(.3, 0, 1, 1);
+  --ease-move: cubic-bezier(.2, 0, 0, 1);
+  --dur-press: 0s;
+  --dur-release: 0s;
+  --dur-state: 0s;
+  --dur-hide: 0s;
+  --dur-panel: 0s;
+  --dur-close: 0s;
+  --panel-from: none;
+  --menu-from: none;
+  --press: none;
+  --start-opacity: 1;
+  --notes-ring: var(--text-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-notes-keys]) {
+    --dur-press: 110ms;
+    --dur-release: 180ms;
+    --dur-state: 160ms;
+    --dur-hide: 120ms;
+    --dur-panel: 220ms;
+    --dur-close: 165ms;
+    --panel-from: translateY(6px) scale(.98);
+    --menu-from: translateY(-4px) scale(.96);
+    --press: scale(.98);
+    --start-opacity: 0;
+  }
+}
+
+html { scrollbar-gutter: stable; }
+html[data-notes-theme-change] *,
+html[data-notes-theme-change] *::before,
+html[data-notes-theme-change] *::after {
+  transition: none !important;
+}
+
+/* Keep user documents and third-party viewer toolbars outside app control rules. */
+:where(.navbar-shell, .file-disk-page, .disk-modal, .mobile-sort-sheet, .reading-toolbar,
+       .account-layout, .auth-page, .auth-switcher, .login-reminder-field,
+       .not-found-shell, .delete-account-dialog, .resizable-dialog)
+:is(button, a, .el-upload, .el-checkbox) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition-property: transform, color, background-color, border-color, opacity;
+  transition-duration: var(--dur-release);
+  transition-timing-function: var(--ease-out);
+}
+
+@media (hover: hover) {
+  :where(.navbar-shell, .file-disk-page, .disk-modal, .mobile-sort-sheet, .reading-toolbar,
+         .account-layout, .auth-page, .auth-switcher, .login-reminder-field,
+         .not-found-shell, .delete-account-dialog, .resizable-dialog)
+  :is(button, a, .el-upload, .el-checkbox):hover {
+    transition-duration: var(--dur-press);
+  }
+}
+
+:is(.app-shell, .disk-modal, .mobile-sort-sheet, .delete-account-dialog, .resizable-dialog)
+:is(button, a, .el-upload):focus-visible:not(.reading-viewer *) {
+  outline: 2px solid var(--notes-ring);
+  outline-offset: 2px;
+  scroll-margin-block: 5rem 1rem;
+}
+
+/* Text fields already show focus on the rounded control or its wrapper. */
+:where(.app-shell, .disk-modal) :is(input.form-control, input.el-input__inner):focus:not(:where(.reading-viewer *)) {
+  outline: 0 none;
+  scroll-margin-block: 5rem 1rem;
+}
+
+@media (forced-colors: active) {
+  .app-shell input.form-control:focus:not(.reading-viewer *),
+  .disk-modal .el-input .el-input__wrapper:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+:is(.app-shell, .disk-modal, .mobile-sort-sheet)
+:is(.nav-pill, .breadcrumb-item-text, .el-upload, .account-mobile-nav__option):focus-visible {
+  outline-offset: -3px;
+}
+
+:is(.navbar-shell, .file-disk-page, .disk-modal, .mobile-sort-sheet, .reading-toolbar,
+    .account-layout, .auth-page, .auth-switcher, .login-reminder-field,
+    .not-found-shell, .delete-account-dialog, .resizable-dialog)
+:is(button, a, .el-upload):active:not(:disabled, .is-disabled, .upload-switcher__option) {
+  transform: var(--press);
+  opacity: .82;
+  transition-duration: var(--dur-press);
+}
+
+:is(.app-shell, .disk-modal, .mobile-sort-sheet, .delete-account-dialog)
+button:disabled:not(.reading-viewer *) {
+  cursor: not-allowed;
+  transform: none;
+  transition: none;
+}
+
+:where(.app-shell, .disk-modal) .form-control,
+:where(.app-shell, .disk-modal) .el-input__wrapper {
+  transition: border-color var(--dur-press) ease;
+}
+
+@media (max-width: 767px), (any-pointer: coarse) {
+  :is(.app-shell, .disk-modal, .delete-account-dialog) :is(.form-control, .el-input__inner):not(.reading-viewer *) {
+    font-size: max(16px, 1rem);
+    min-height: 44px;
+  }
+
+  :is(.app-shell, .disk-modal, .mobile-sort-sheet, .delete-account-dialog)
+  :is(button, .navbar-brand, .nav-pill, .navbar-account, .auto-login-checkbox):not(.reading-viewer *) {
+    min-height: 44px;
+  }
+
+  :is(.app-shell, .disk-modal)
+  :is(.icon-action, .disk-modal__close, .navbar-brand, .nav-pill, .navbar-theme-toggle, .navbar-account, .toolbar-button) {
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  /* Keep the hit area while giving the four reading controls more visual space. */
+  .reading-toolbar .toolbar-actions .toolbar-button {
+    border: 4px solid transparent;
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--el-button-border-color);
+  }
+  .reading-toolbar .toolbar-actions .toolbar-button:disabled {
+    box-shadow: inset 0 0 0 1px var(--el-button-disabled-border-color);
+  }
+}
+
+/* Teleported Element Plus controls consume the same surface and text tokens. */
+:is(.mobile-sort-mask, .disk-modal, .resizable-dialog, .delete-account-dialog) {
+  --el-bg-color: var(--surface-elevated);
+  --el-fill-color-light: var(--surface-soft);
+  --el-text-color-primary: var(--text-primary);
+  --el-text-color-regular: var(--text-secondary);
+  --el-text-color-secondary: var(--text-secondary);
+  --el-text-color-placeholder: var(--text-secondary);
+  --el-color-primary: var(--text-accent);
+  --el-border-color: var(--border-strong);
+}
+
+.el-dialog:is(.delete-account-dialog, .resizable-dialog) {
+  --el-dialog-bg-color: var(--surface-elevated);
+  --el-dialog-border-radius: 18px;
+  --el-dialog-box-shadow: var(--shadow-soft);
+  --account-action-close-surface: var(--surface-soft);
+  --account-action-close-surface-hover: var(--surface-soft-hover);
+  --account-action-close-border: var(--border-strong);
+  --account-action-close-border-hover: var(--border-accent);
+  --account-action-close-text: var(--text-primary);
+  --account-action-close-text-hover: var(--text-accent);
+  color: var(--text-primary);
+  overscroll-behavior: contain;
+}
+
+/* A selection toast from the disk must not cover PDF controls after navigation. */
+body:has(.app-shell--reading) .el-message.disk-selection-message {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.el-message.app-message {
+  transition: opacity var(--dur-state) var(--ease-out);
+  padding-inline-end: 2px;
+  padding-block: 0;
+  align-items: center;
+  min-height: 46px;
+}
+.el-message.app-message .el-message__content { padding-block: 10px; }
+.el-message.app-message .el-message__closeBtn:focus-visible {
+  outline: 2px solid var(--notes-ring);
+  outline-offset: -5px;
+  border-radius: 50%;
+}
+.el-message.app-message.el-message-fade-leave-active { transition-duration: var(--dur-hide); }
+.el-message.app-message .el-message__closeBtn {
+  width: 44px;
+  flex: none;
+  height: 44px;
+  color: var(--text-secondary);
+}
+
+/* Page changes never force a component remount. Only the first view moves. */
+.notes-view { display: flow-root; }
+.notes-checking > :is(.auth-entry, .login-reminder-field) { visibility: hidden; }
+@keyframes notes-fade { from { opacity: 0; } }
+@keyframes notes-settle { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-notes-keys]) .notes-nav-in {
+    animation: notes-fade 180ms var(--ease-out) backwards;
+  }
+  :root:not([data-notes-keys]) .notes-intro {
+    animation: notes-fade 280ms var(--ease-out) var(--context-at) backwards;
+  }
+  :root:not([data-notes-keys]) .notes-intro :is(.disk-results, .account-content, .login-reminder-content, .auth-switcher, .not-found-copy) {
+    animation: notes-settle 210ms var(--ease-out) var(--content-at) backwards;
+  }
+  :root:not([data-notes-keys]) .notes-intro .reading-toolbar {
+    animation: notes-fade 210ms var(--ease-out) var(--content-at) backwards;
+  }
+  :root:not([data-notes-keys]) .notes-route {
+    animation: notes-fade var(--dur-state) var(--ease-out) backwards;
+  }
+}
+
+/* Filter the fading surface itself, not a descendant of an opacity group.
+   The floating image viewer has no mask and stays fully transparent. */
+:is(.disk-modal,
+    .el-overlay.mobile-sort-mask,
+    .el-overlay:has(.delete-account-dialog)) {
+  -webkit-backdrop-filter: blur(var(--modal-backdrop-blur)) saturate(126%);
+  backdrop-filter: blur(var(--modal-backdrop-blur)) saturate(126%);
+}
+
+/* Use a separate layer for draggable image dialogs. Never touch their position. */
+.el-overlay:is(.dialog-fade-enter-active, .dialog-fade-leave-active),
+.el-overlay:is(.dialog-fade-enter-active, .dialog-fade-leave-active) .el-overlay-dialog {
+  animation: none;
+  transition: opacity var(--dur-panel) var(--ease-out);
+}
+.el-overlay.dialog-fade-leave-active { transition-duration: var(--dur-close); }
+.el-overlay:is(.dialog-fade-enter-from, .dialog-fade-leave-to) { opacity: var(--start-opacity); }
+.el-overlay.dialog-fade-enter-active .el-overlay-dialog { transition: transform var(--dur-panel) var(--ease-out); }
+.el-overlay.dialog-fade-leave-active .el-overlay-dialog { transition: transform var(--dur-close) var(--ease-in); }
+.el-overlay:is(.dialog-fade-enter-from, .dialog-fade-leave-to) .el-overlay-dialog {
+  transform: var(--panel-from);
+}
+.el-dialog.resizable-dialog { max-width: 94vw; }
+.el-dialog.resizable-dialog .el-dialog__body { padding: 0; }
+.el-dialog.resizable-dialog .el-dialog__header { min-width: 8rem; }
+.el-dialog.resizable-dialog .el-dialog__title { font-size: 1rem; }
+
+@media (hover: none) {
+  .app-shell .btn:not(:active), .delete-account-dialog .btn:not(:active) {
+    --bs-btn-hover-bg: var(--bs-btn-bg);
+    --bs-btn-hover-color: var(--bs-btn-color);
+    --bs-btn-hover-border-color: var(--bs-btn-border-color);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .notes-view .el-checkbox__inner::after { transition: none; }
+}
+html[data-notes-keys] .notes-view .el-checkbox__inner::after { transition: none; }
+
+/* The line sits above the content and never intercepts a pointer. */
+.notes-busy-line {
+  position: absolute;
+  z-index: 1;
+  inset: 0 4% auto;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 99px;
+  pointer-events: none;
+  background: var(--accent-soft);
+}
+.notes-busy-line::before {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 40%;
+  background: var(--accent-strong);
+  border-radius: inherit;
+}
+@keyframes notes-progress { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes notes-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-notes-keys]) .notes-busy-line::before { animation: notes-progress 1.3s var(--ease-move) infinite; }
+}
+.notes-submit { position: relative; padding-inline: 30px; }
+.disk-modal .notes-submit { min-width: 7rem; }
+.notes-submit[aria-busy="true"] { cursor: progress; }
+.notes-submit .notes-busy-line { inset: auto 18% 3px; }
+:root:not([data-notes-keys]) .notes-submit .notes-busy-line::before { animation: none; width: 100%; }
+.notes-submit[aria-busy="true"]::after {
+  top: calc(50% - 7px);
+  content: '';
+  position: absolute;
+  right: 12px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  opacity: 0;
+}
+.notes-submit[aria-busy="true"]:has(.notes-busy-line)::after { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-notes-keys]) .notes-submit[aria-busy="true"]:has(.notes-busy-line)::after { animation: notes-spin .85s linear infinite; }
+}

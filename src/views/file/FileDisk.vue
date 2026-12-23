@@ -7,6 +7,7 @@
                 <button
                   type="button"
                   class="icon-action icon-action--plain desktop-parent-action"
+                  :title="t('fileDisk.goParentDirectory')"
                   :aria-label="t('fileDisk.goParentDirectory')"
                   :disabled="!can_go_parent_directory"
                   @click="goToParentDirectory"
@@ -32,23 +33,24 @@
                   </svg>
                 </button>
               </div>
-              <div class="breadcrumb-scroll">
-                <el-breadcrumb separator=">">
-                  <el-breadcrumb-item
-                    v-for="path in paths"
-                    v-bind:key="path.level"
-                    class="ep-breadcrumb-item"
+              <nav ref="breadcrumbs" class="breadcrumb-scroll" :aria-label="t('fileDisk.path')">
+                <template v-for="path in paths" :key="path.level">
+                  <span v-if="path.level" aria-hidden="true" class="path-separator">›</span>
+                  <button
+                    type="button"
+                    class="breadcrumb-item-text"
+                    :aria-current="path.level === path_level ? 'page' : undefined"
+                    :title="displayPathName(path.name)"
                     @click="refresh(path.level, path.id, path.name, true)"
-                  >
-                    <span class="breadcrumb-item-text" :title="displayPathName(path.name)">{{ displayPathName(path.name) }}</span>
-                  </el-breadcrumb-item>
-                </el-breadcrumb>
-              </div>
+                  >{{ displayPathName(path.name) }}</button>
+                </template>
+              </nav>
             </div>
             <div class="page-actions">
               <button
                 type="button"
-                class="icon-action"
+                class="icon-action icon-action--upload"
+                :title="t('fileDisk.openUploadDialog')"
                 :aria-label="t('fileDisk.openUploadDialog')"
                 @click="openUploadDialog('Dir')"
               >
@@ -75,6 +77,8 @@
                 :class="{ 'mobile-sort-trigger--active': !is_default_sort }"
                 :aria-label="mobile_sort_trigger_label"
                 :title="mobile_sort_trigger_label"
+                aria-haspopup="dialog"
+                :aria-expanded="mobile_sort_visible"
                 @click="openMobileSortSheet"
               >
                 <svg
@@ -97,6 +101,7 @@
               <button
                 type="button"
                 class="icon-action mobile-parent-action"
+                :title="t('fileDisk.goParentDirectory')"
                 :aria-label="t('fileDisk.goParentDirectory')"
                 :disabled="!can_go_parent_directory"
                 @click="goToParentDirectory"
@@ -121,6 +126,7 @@
               <button
                 type="button"
                 class="icon-action"
+                :title="t('fileDisk.refreshDirectory')"
                 :aria-label="t('fileDisk.refreshDirectory')"
                 @click="refreshCurrentPath"
               >
@@ -146,7 +152,8 @@
             v-model="mobile_sort_visible"
             append-to-body
             direction="btt"
-            size="min(78vh, 26rem)"
+            size="auto"
+            :title="t('fileDisk.sortOptionsTitle')"
             :with-header="false"
             class="mobile-sort-drawer"
             modal-class="mobile-sort-mask"
@@ -165,6 +172,7 @@
                   type="button"
                   class="mobile-sort-option"
                   :class="{ 'is-active': isMobileSortOptionActive(option) }"
+                  :aria-pressed="isMobileSortOptionActive(option)"
                   @click="applyMobileSortOption(option)"
                 >
                   <span class="mobile-sort-option__label">{{ option.label }}</span>
@@ -177,255 +185,290 @@
               </div>
             </div>
           </el-drawer>
-          <div
-            v-if="show_directory_feedback"
-            class="directory-feedback"
-            :class="directory_feedback_tone"
-            :role="directory_feedback_tone === 'directory-feedback--error' ? 'alert' : 'status'"
-            :aria-live="directory_feedback_tone === 'directory-feedback--error' ? 'assertive' : 'polite'"
-            aria-atomic="true"
-          >
-            <div class="directory-feedback__message">
-              {{ directory_feedback_message }}
+          <div class="disk-results" :aria-busy="directoryLoading">
+            <span v-if="directoryHint" class="notes-busy-line" aria-hidden="true"></span>
+            <div v-if="directoryLoading" class="directory-loading">
+              <template v-if="directoryHint">
+                <div class="entry-row entry-row--header skeleton-heading" role="status">
+                  {{ directory_feedback_message }}
+                </div>
+                <div v-for="n in 3" :key="n" class="entry-card entry-card--file" aria-hidden="true">
+                  <div class="entry-row skeleton-row">
+                    <span class="entry-name"><i></i></span>
+                    <span class="entry-meta entry-meta--created"><i></i></span>
+                    <span class="entry-meta entry-meta--updated"><i></i></span>
+                    <span class="entry-actions"><i></i><i></i><i></i></span>
+                  </div>
+                </div>
+              </template>
             </div>
-
-            <!-- 仅当目录确实为空时显示文件上传入口 -->
-            <button
-              v-if="directory_feedback_tone === 'directory-feedback--empty'"
-              type="button"
-              class="disk-dialog-button disk-dialog-button--accent directory-empty-upload"
-              :aria-label="t('fileDisk.emptyDirectoryUploadAction')"
-              :title="t('fileDisk.emptyDirectoryUploadAction')"
-              @click="openUploadDialog('File')"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
-                <path d="M7 9l5 -5l5 5" />
-                <path d="M12 4l0 12" />
-              </svg>
-
-              <span>
-                {{ t('fileDisk.emptyDirectoryUploadAction') }}
-              </span>
-            </button>
-
             <div
-              v-if="directory_feedback_detail"
-              class="directory-feedback__detail"
+              v-else-if="show_directory_feedback"
+              class="directory-feedback"
+              :class="directory_feedback_tone"
+              :role="directory_feedback_tone === 'directory-feedback--error' ? 'alert' : 'status'"
+              :aria-live="directory_feedback_tone === 'directory-feedback--error' ? 'assertive' : 'polite'"
+              aria-atomic="true"
             >
-              {{ directory_feedback_detail }}
-            </div>
-          </div>
+              <svg v-if="directory_feedback_tone === 'directory-feedback--empty'"
+                class="directory-empty-icon" width="48" height="48" viewBox="0 0 48 48"
+                fill="none" aria-hidden="true">
+                <rect width="48" height="48" rx="14" fill="var(--surface-accent)" />
+                <path d="M11 32V16a2 2 0 0 1 2-2h8l4 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2Z M11 22h26"
+                  stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+              </svg>
+              <div class="directory-feedback__message">
+                {{ directory_feedback_message }}
+              </div>
 
-          <template v-else>
-            <div class="table-header entry-row entry-row--header">
+              <!-- 仅当目录确实为空时显示文件上传入口 -->
               <button
+                v-if="directory_feedback_tone === 'directory-feedback--empty'"
                 type="button"
-                class="entry-sort-button entry-sort-button--name"
-                :class="{ 'is-active': isSortActive(sort_keys.NAME) }"
-                :aria-label="getSortButtonTitle(sort_keys.NAME, t('common.name'))"
-                :title="getSortButtonTitle(sort_keys.NAME, t('common.name'))"
-                @click="toggleSort(sort_keys.NAME)"
+                class="disk-dialog-button disk-dialog-button--accent directory-empty-upload"
+                :aria-label="t('fileDisk.emptyDirectoryUploadAction')"
+                :title="t('fileDisk.emptyDirectoryUploadAction')"
+                @click="openUploadDialog('File')"
               >
-                <span class="entry-sort-button__label">{{ t('common.name') }}</span>
-                <span class="entry-sort-button__indicator" :class="`is-${getSortDirection(sort_keys.NAME) || 'none'}`" aria-hidden="true">
-                  <svg v-if="getSortDirection(sort_keys.NAME) === sort_directions.DESC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                    <path fill-rule="evenodd" d="M8 4a.5.5 0 0 1 .5.5v6.793l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V4.5A.5.5 0 0 1 8 4"/>
-                  </svg>
-                  <svg v-else-if="!isSortActive(sort_keys.NAME)" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                    <path fill-rule="evenodd" d="M8 2.5a.5.5 0 0 1 .5.5v8.293l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V3a.5.5 0 0 1 .5-.5"/>
-                    <path fill-rule="evenodd" d="M8 13.5a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V13a.5.5 0 0 1-.5.5"/>
-                  </svg>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
+                  <path d="M7 9l5 -5l5 5" />
+                  <path d="M12 4l0 12" />
+                </svg>
+
+                <span>
+                  {{ t('fileDisk.emptyDirectoryUploadAction') }}
                 </span>
               </button>
-              <button
-                type="button"
-                class="entry-sort-button entry-sort-button--meta"
-                :class="{ 'is-active': isSortActive(sort_keys.CREATED) }"
-                :aria-label="getSortButtonTitle(sort_keys.CREATED, t('fileDisk.creationTime'))"
-                :title="getSortButtonTitle(sort_keys.CREATED, t('fileDisk.creationTime'))"
-                @click="toggleSort(sort_keys.CREATED)"
+
+              <div
+                v-if="directory_feedback_detail"
+                class="directory-feedback__detail"
               >
-                <span class="entry-sort-button__label">{{ t('fileDisk.creationTime') }}</span>
-                <span class="entry-sort-button__indicator" :class="`is-${getSortDirection(sort_keys.CREATED) || 'none'}`" aria-hidden="true">
-                  <svg v-if="getSortDirection(sort_keys.CREATED) === sort_directions.ASC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                    <path fill-rule="evenodd" d="M8 12a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V11.5A.5.5 0 0 1 8 12"/>
-                  </svg>
-                  <svg v-else-if="getSortDirection(sort_keys.CREATED) === sort_directions.DESC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                    <path fill-rule="evenodd" d="M8 4a.5.5 0 0 1 .5.5v6.793l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V4.5A.5.5 0 0 1 8 4"/>
-                  </svg>
-                  <svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                    <path fill-rule="evenodd" d="M8 2.5a.5.5 0 0 1 .5.5v8.293l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V3a.5.5 0 0 1 .5-.5"/>
-                    <path fill-rule="evenodd" d="M8 13.5a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V13a.5.5 0 0 1-.5.5"/>
-                  </svg>
-                </span>
-              </button>
-              <button
-                type="button"
-                class="entry-sort-button entry-sort-button--meta"
-                :class="{ 'is-active': isSortActive(sort_keys.UPDATED) }"
-                :aria-label="getSortButtonTitle(sort_keys.UPDATED, t('fileDisk.lastModified'))"
-                :title="getSortButtonTitle(sort_keys.UPDATED, t('fileDisk.lastModified'))"
-                @click="toggleSort(sort_keys.UPDATED)"
-              >
-                <span class="entry-sort-button__label">{{ t('fileDisk.lastModified') }}</span>
-                <span class="entry-sort-button__indicator" :class="`is-${getSortDirection(sort_keys.UPDATED) || 'none'}`" aria-hidden="true">
-                  <svg v-if="getSortDirection(sort_keys.UPDATED) === sort_directions.ASC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                    <path fill-rule="evenodd" d="M8 12a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V11.5A.5.5 0 0 1 8 12"/>
-                  </svg>
-                  <svg v-else-if="getSortDirection(sort_keys.UPDATED) === sort_directions.DESC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                    <path fill-rule="evenodd" d="M8 4a.5.5 0 0 1 .5.5v6.793l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V4.5A.5.5 0 0 1 8 4"/>
-                  </svg>
-                  <svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                    <path fill-rule="evenodd" d="M8 2.5a.5.5 0 0 1 .5.5v8.293l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V3a.5.5 0 0 1 .5-.5"/>
-                    <path fill-rule="evenodd" d="M8 13.5a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V13a.5.5 0 0 1-.5.5"/>
-                  </svg>
-                </span>
-              </button>
-              <div class="entry-actions entry-actions--header">{{ t('common.actions') }}</div>
+                {{ directory_feedback_detail }}
+              </div>
             </div>
 
-            <div v-for="directory in directories" v-bind:key="directory.id" class="entry-card entry-card--directory">
-              <div class="entry-row">
+            <template v-else>
+              <div class="table-header entry-row entry-row--header">
                 <button
                   type="button"
-                  class="entry-name entry-name--interactive"
-                  :title="directory.name"
-                  @click="refresh(path_level, directory.id, directory.name, false)"
+                  class="entry-sort-button entry-sort-button--name"
+                  :class="{ 'is-active': isSortActive(sort_keys.NAME) }"
+                  :aria-label="getSortButtonTitle(sort_keys.NAME, t('common.name'))"
+                  :title="getSortButtonTitle(sort_keys.NAME, t('common.name'))"
+                  @click="toggleSort(sort_keys.NAME)"
                 >
-                  <span class="entry-icon entry-icon--directory" aria-hidden="true">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="entry-icon__svg">
-                      <path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2 -2v-8a2 2 0 0 0 -2 -2h-8l-2 -3h-4a2 2 0 0 0 -2 2z" />
+                  <span class="entry-sort-button__label">{{ t('common.name') }}</span>
+                  <span class="entry-sort-button__indicator" :class="`is-${getSortDirection(sort_keys.NAME) || 'none'}`" aria-hidden="true">
+                    <svg v-if="getSortDirection(sort_keys.NAME) === sort_directions.ASC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M8 12a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V11.5A.5.5 0 0 1 8 12"/>
+                    </svg>
+                    <svg v-else-if="getSortDirection(sort_keys.NAME) === sort_directions.DESC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M8 4a.5.5 0 0 1 .5.5v6.793l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V4.5A.5.5 0 0 1 8 4"/>
+                    </svg>
+                    <svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M8 2.5a.5.5 0 0 1 .5.5v8.293l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V3a.5.5 0 0 1 .5-.5"/>
+                      <path fill-rule="evenodd" d="M8 13.5a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V13a.5.5 0 0 1-.5.5"/>
                     </svg>
                   </span>
-                  <span class="entry-name__text">{{ directory.name }}</span>
                 </button>
-                <div class="entry-meta entry-meta--created entry-meta--placeholder" aria-hidden="true">
-                  <span class="entry-meta__label">{{ t('fileDisk.created') }}</span>
-                  <span class="entry-meta__value">--</span>
-                </div>
-                <div class="entry-meta entry-meta--updated entry-meta--placeholder" aria-hidden="true">
-                  <span class="entry-meta__label">{{ t('fileDisk.updated') }}</span>
-                  <span class="entry-meta__value">--</span>
-                </div>
-                <div class="entry-actions">
-                  <button
-                    type="button"
-                    class="icon-action"
-                    :aria-label="t('fileDisk.renameDirectory')"
-                    @click="openRenameDialog('directory', directory.id, directory.name)"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
-                      <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
-                      <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415" />
-                      <path d="M16 5l3 3" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    class="icon-action icon-action--danger"
-                    :aria-label="t('fileDisk.deleteDirectory')"
-                    @click="openDeleteDialog('directory', directory.id, directory.name)"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
-                      <path d="M4 7h16" />
-                      <path d="M10 11v6" />
-                      <path d="M14 11v6" />
-                      <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                      <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div v-for="file in files" v-bind:key="file.id" class="entry-card entry-card--file">
-              <div class="entry-row">
                 <button
                   type="button"
-                  class="entry-name entry-name--interactive"
-                  :title="file.name"
-                  @click="setReadingFileInfo(file.id, file.name, file.type)"
+                  class="entry-sort-button entry-sort-button--meta"
+                  :class="{ 'is-active': isSortActive(sort_keys.CREATED) }"
+                  :aria-label="getSortButtonTitle(sort_keys.CREATED, t('fileDisk.creationTime'))"
+                  :title="getSortButtonTitle(sort_keys.CREATED, t('fileDisk.creationTime'))"
+                  @click="toggleSort(sort_keys.CREATED)"
                 >
-                  <span class="entry-type-badge">{{ file.type ? file.type.toUpperCase() : 'FILE' }}</span>
-                  <span class="entry-name__text">{{ file.name }}</span>
+                  <span class="entry-sort-button__label">{{ t('fileDisk.creationTime') }}</span>
+                  <span class="entry-sort-button__indicator" :class="`is-${getSortDirection(sort_keys.CREATED) || 'none'}`" aria-hidden="true">
+                    <svg v-if="getSortDirection(sort_keys.CREATED) === sort_directions.ASC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M8 12a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V11.5A.5.5 0 0 1 8 12"/>
+                    </svg>
+                    <svg v-else-if="getSortDirection(sort_keys.CREATED) === sort_directions.DESC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M8 4a.5.5 0 0 1 .5.5v6.793l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V4.5A.5.5 0 0 1 8 4"/>
+                    </svg>
+                    <svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M8 2.5a.5.5 0 0 1 .5.5v8.293l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V3a.5.5 0 0 1 .5-.5"/>
+                      <path fill-rule="evenodd" d="M8 13.5a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V13a.5.5 0 0 1-.5.5"/>
+                    </svg>
+                  </span>
                 </button>
-                <div class="entry-meta entry-meta--created">
-                  <span class="entry-meta__label">{{ t('fileDisk.created') }}</span>
-                  <span class="entry-meta__value" :title="file.creation_time">{{ file.creation_time }}</span>
-                </div>
-                <div class="entry-meta entry-meta--updated">
-                  <span class="entry-meta__label">{{ t('fileDisk.updated') }}</span>
-                  <span class="entry-meta__value" :title="file.last_modified_time">{{ file.last_modified_time }}</span>
-                </div>
-                <div class="entry-actions">
+                <button
+                  type="button"
+                  class="entry-sort-button entry-sort-button--meta"
+                  :class="{ 'is-active': isSortActive(sort_keys.UPDATED) }"
+                  :aria-label="getSortButtonTitle(sort_keys.UPDATED, t('fileDisk.lastModified'))"
+                  :title="getSortButtonTitle(sort_keys.UPDATED, t('fileDisk.lastModified'))"
+                  @click="toggleSort(sort_keys.UPDATED)"
+                >
+                  <span class="entry-sort-button__label">{{ t('fileDisk.lastModified') }}</span>
+                  <span class="entry-sort-button__indicator" :class="`is-${getSortDirection(sort_keys.UPDATED) || 'none'}`" aria-hidden="true">
+                    <svg v-if="getSortDirection(sort_keys.UPDATED) === sort_directions.ASC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M8 12a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V11.5A.5.5 0 0 1 8 12"/>
+                    </svg>
+                    <svg v-else-if="getSortDirection(sort_keys.UPDATED) === sort_directions.DESC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M8 4a.5.5 0 0 1 .5.5v6.793l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V4.5A.5.5 0 0 1 8 4"/>
+                    </svg>
+                    <svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M8 2.5a.5.5 0 0 1 .5.5v8.293l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V3a.5.5 0 0 1 .5-.5"/>
+                      <path fill-rule="evenodd" d="M8 13.5a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V13a.5.5 0 0 1-.5.5"/>
+                    </svg>
+                  </span>
+                </button>
+                <div class="entry-actions entry-actions--header">{{ t('common.actions') }}</div>
+              </div>
+
+              <div v-for="directory in directories" v-bind:key="directory.id" class="entry-card entry-card--directory">
+                <div class="entry-row">
                   <button
                     type="button"
-                    class="icon-action"
-                    :aria-label="t('fileDisk.renameFile')"
-                    @click="openRenameDialog('file', file.id, file.name)"
+                    class="entry-name entry-name--interactive"
+                    :title="directory.name"
+                    @click="refresh(path_level, directory.id, directory.name, false)"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
-                      <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
-                      <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415" />
-                      <path d="M16 5l3 3" />
-                    </svg>
+                    <span class="entry-icon entry-icon--directory" aria-hidden="true">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="entry-icon__svg">
+                        <path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2 -2v-8a2 2 0 0 0 -2 -2h-8l-2 -3h-4a2 2 0 0 0 -2 2z" />
+                      </svg>
+                    </span>
+                    <span class="entry-name__text">{{ directory.name }}</span>
                   </button>
-                  <button
-                    type="button"
-                    class="icon-action icon-action--danger"
-                    :aria-label="t('fileDisk.deleteFile')"
-                    @click="openDeleteDialog('file', file.id, file.name)"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
-                      <path d="M4 7h16" />
-                      <path d="M10 11v6" />
-                      <path d="M14 11v6" />
-                      <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                      <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    class="icon-action"
-                    :aria-label="t('fileDisk.downloadFile')"
-                    @click="downloadFile(file.id, file.name)"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
-                      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
-                      <path d="M7 11l5 5l5 -5" />
-                      <path d="M12 4l0 12" />
-                    </svg>
-                  </button>
+                  <div class="entry-meta entry-meta--created entry-meta--placeholder" aria-hidden="true">
+                    <span class="entry-meta__label">{{ t('fileDisk.created') }}</span>
+                    <span class="entry-meta__value">--</span>
+                  </div>
+                  <div class="entry-meta entry-meta--updated entry-meta--placeholder" aria-hidden="true">
+                    <span class="entry-meta__label">{{ t('fileDisk.updated') }}</span>
+                    <span class="entry-meta__value">--</span>
+                  </div>
+                  <div class="entry-actions">
+                    <button
+                      type="button"
+                      class="icon-action"
+                      :title="t('fileDisk.renameDirectory')"
+                      :aria-label="t('fileDisk.renameDirectory')"
+                      @click="openRenameDialog('directory', directory.id, directory.name)"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
+                        <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                        <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415" />
+                        <path d="M16 5l3 3" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-action icon-action--danger"
+                      :title="t('fileDisk.deleteDirectory')"
+                      :aria-label="t('fileDisk.deleteDirectory')"
+                      @click="openDeleteDialog('directory', directory.id, directory.name)"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
+                        <path d="M4 7h16" />
+                        <path d="M10 11v6" />
+                        <path d="M14 11v6" />
+                        <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                        <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          </template>
+
+              <div v-for="file in files" v-bind:key="file.id" class="entry-card entry-card--file">
+                <div class="entry-row">
+                  <button
+                    type="button"
+                    class="entry-name entry-name--interactive"
+                    :title="file.name"
+                    @click="setReadingFileInfo(file.id, file.name, file.type)"
+                  >
+                    <span class="entry-type-badge">{{ file.type ? file.type.toUpperCase() : 'FILE' }}</span>
+                    <span class="entry-name__text">{{ file.name }}</span>
+                  </button>
+                  <div class="entry-meta entry-meta--created">
+                    <span class="entry-meta__label">{{ t('fileDisk.created') }}</span>
+                    <span class="entry-meta__value" :title="file.creation_time">{{ file.creation_time }}</span>
+                  </div>
+                  <div class="entry-meta entry-meta--updated">
+                    <span class="entry-meta__label">{{ t('fileDisk.updated') }}</span>
+                    <span class="entry-meta__value" :title="file.last_modified_time">{{ file.last_modified_time }}</span>
+                  </div>
+                  <div class="entry-actions">
+                    <button
+                      type="button"
+                      class="icon-action"
+                      :title="t('fileDisk.renameFile')"
+                      :aria-label="t('fileDisk.renameFile')"
+                      @click="openRenameDialog('file', file.id, file.name)"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
+                        <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                        <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415" />
+                        <path d="M16 5l3 3" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-action icon-action--danger"
+                      :title="t('fileDisk.deleteFile')"
+                      :aria-label="t('fileDisk.deleteFile')"
+                      @click="openDeleteDialog('file', file.id, file.name)"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
+                        <path d="M4 7h16" />
+                        <path d="M10 11v6" />
+                        <path d="M14 11v6" />
+                        <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                        <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-action"
+                      :title="t('fileDisk.downloadFile')"
+                      :aria-label="t('fileDisk.downloadFile')"
+                      @click="downloadFile(file.id, file.name)"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
+                        <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
+                        <path d="M7 11l5 5l5 -5" />
+                        <path d="M12 4l0 12" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
         </div>
     </div>
     <Teleport v-if="is_logined" to="body">
-      <Transition name="disk-modal-pop" :duration="disk_modal_transition_duration" @after-leave="handleUploadDialogAfterLeave">
+      <Transition name="disk-modal-pop" @after-leave="handleUploadDialogAfterLeave">
         <div
           v-if="upload_dialog_visible"
           class="disk-modal"
-          :style="disk_modal_transition_style"
         >
           <div class="disk-modal__backdrop" aria-hidden="true"></div>
           <div
             class="disk-modal__panel upload-dialog"
             role="dialog"
             aria-modal="true"
+            v-modal-focus
+            tabindex="-1"
+            @keydown.esc.stop="!$event.isComposing && closeUploadDialog()"
             :aria-label="upload_dialog_title"
             @click.stop
           >
@@ -501,11 +544,13 @@
                   <div class="upload-actions">
                     <button
                       type="button"
-                      class="disk-dialog-button disk-dialog-button--accent upload-dialog-button"
-                      :disabled="new_dir_name.length === 0"
+                      class="disk-dialog-button disk-dialog-button--accent upload-dialog-button notes-submit"
+                      :aria-busy="creating"
+                      :disabled="new_dir_name.length === 0 || creating || !paths[path_level]"
                       @click="submitCreateDirectory"
                     >
                       {{ t('common.create') }}
+                      <span v-if="createHint" class="notes-busy-line" aria-hidden="true"></span>
                     </button>
                   </div>
                 </div>
@@ -596,6 +641,7 @@
                     <button
                       type="button"
                       class="disk-dialog-button disk-dialog-button--accent upload-dialog-button"
+                      :aria-busy="isUploading"
                       :disabled="elFileList.length === 0 || isUploading"
                       @click="uploadAll()"
                     >
@@ -609,11 +655,10 @@
         </div>
       </Transition>
 
-      <Transition name="disk-modal-pop" :duration="disk_modal_transition_duration" @after-leave="handleRenameDialogAfterLeave">
+      <Transition name="disk-modal-pop" @after-leave="handleRenameDialogAfterLeave">
         <div
           v-if="rename_dialog_visible"
           class="disk-modal"
-          :style="disk_modal_transition_style"
           @pointerdown.self="handleRenameBackdropPointerDown"
           @pointerup.self="handleRenameBackdropPointerUp"
           @pointercancel="resetRenameBackdropPointer"
@@ -623,6 +668,9 @@
             class="disk-modal__panel disk-action-dialog disk-action-dialog--rename"
             role="dialog"
             aria-modal="true"
+            v-modal-focus
+            tabindex="-1"
+            @keydown.esc.stop="!$event.isComposing && cancelRenameDialog()"
             :aria-label="rename_dialog_title"
             @pointerdown="resetRenameBackdropPointer"
             @pointerup="resetRenameBackdropPointer"
@@ -657,9 +705,11 @@
                   class="disk-action-input"
                   :aria-label="t('fileDisk.renameNewName')"
                   :placeholder="t('fileDisk.renameNewName')"
-                  @keyup.enter="confirmRenameDialog"
+                  :aria-invalid="Boolean(rename_validation_message)"
+                  :aria-describedby="rename_validation_message ? 'rename-error' : undefined"
+                  @keydown.enter="handleRenameEnter"
                 />
-                <p v-if="rename_validation_message" class="disk-simple-card__error">{{ rename_validation_message }}</p>
+                <p v-if="rename_validation_message" id="rename-error" role="alert" class="disk-simple-card__error">{{ rename_validation_message }}</p>
               </div>
             </div>
 
@@ -677,11 +727,10 @@
         </div>
       </Transition>
 
-      <Transition name="disk-modal-pop" :duration="disk_modal_transition_duration" @after-leave="handleDeleteDialogAfterLeave">
+      <Transition name="disk-modal-pop" @after-leave="handleDeleteDialogAfterLeave">
         <div
           v-if="delete_dialog_visible"
           class="disk-modal"
-          :style="disk_modal_transition_style"
           @pointerdown.self="handleDeleteBackdropPointerDown"
           @pointerup.self="handleDeleteBackdropPointerUp"
           @pointercancel="resetDeleteBackdropPointer"
@@ -691,6 +740,9 @@
             class="disk-modal__panel disk-action-dialog disk-action-dialog--delete"
             role="dialog"
             aria-modal="true"
+            v-modal-focus
+            tabindex="-1"
+            @keydown.esc.stop="closeDeleteDialog"
             :aria-label="delete_dialog_title"
             @pointerdown="resetDeleteBackdropPointer"
             @pointerup="resetDeleteBackdropPointer"
@@ -739,6 +791,8 @@
 </template>
 
 <script>
+import { useBusyHint } from '@/utils/motion';
+import modalFocus from '@/utils/modalFocus';
 import LoginReminder from '@/components/account/LoginReminder.vue';
 import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -750,6 +804,7 @@ import { getCurrentLanguage, getHttpErrorMessage } from '@/utils/http';
 
 export default {
   name: "FileDisk",
+  directives: { modalFocus },
   components: {
     LoginReminder,
   },
@@ -759,6 +814,11 @@ export default {
     let is_logined = computed(() => store.state.user.is_logined);
     let path_level = computed(() => store.state.file.path_level);
     let paths = computed(() => store.state.file.paths);
+    const breadcrumbs = ref(null);
+    watch([paths, breadcrumbs], () => {
+      const nav = breadcrumbs.value;
+      if (nav) nav.scrollLeft = nav.scrollWidth;
+    }, { flush: 'post' });
     let raw_directories = ref([]);
     let raw_files = ref([]);
     let directories = ref([]);
@@ -785,6 +845,10 @@ export default {
       ERROR: 'error',
     });
     const directory_view_state = ref(DIRECTORY_VIEW_STATES.LOADING);
+    const directoryLoading = computed(() => is_logined.value && directory_view_state.value === DIRECTORY_VIEW_STATES.LOADING);
+    const directoryHint = useBusyHint(directoryLoading);
+    const creating = ref(false);
+    const createHint = useBusyHint(creating);
     const directory_status_detail = ref('');
     let active_directory_request = null;
     const show_directory_feedback = computed(() => directory_view_state.value !== DIRECTORY_VIEW_STATES.READY);
@@ -804,7 +868,6 @@ export default {
     ));
     const directory_feedback_tone = computed(() => {
       if (directory_view_state.value === DIRECTORY_VIEW_STATES.ERROR) return 'directory-feedback--error';
-      if (directory_view_state.value === DIRECTORY_VIEW_STATES.LOADING) return 'directory-feedback--loading';
       return 'directory-feedback--empty';
     });
     const has_active_disk_modal = computed(() => (
@@ -814,14 +877,6 @@ export default {
         delete_dialog_visible.value
       )
     ));
-    const DISK_MODAL_TRANSITION_DURATION = Object.freeze({
-      enter: 280,
-      leave: 220,
-    });
-    const DISK_MODAL_TRANSITION_STYLE = Object.freeze({
-      '--disk-dialog-pop-enter-duration': `${DISK_MODAL_TRANSITION_DURATION.enter}ms`,
-      '--disk-dialog-pop-leave-duration': `${DISK_MODAL_TRANSITION_DURATION.leave}ms`,
-    });
     const setDiskModalBodyLock = (locked) => {
       if (typeof document === 'undefined') return;
       document.body.classList.toggle('disk-modal-open', locked);
@@ -1000,6 +1055,9 @@ export default {
     const setSelectionValue = (value) => {
       if (selection_value.value === value) return;
       selection_value.value = value;
+      // 切换后原输入框会卸载。把焦点留在弹窗内，让 Tab 和 Esc 继续生效。
+      const index = selection_options.value.findIndex(option => option.value === value);
+      selection_option_refs.value[index]?.focus({ preventScroll: true });
     };
 
     /* ---------------------------------------------------------------- *
@@ -1536,6 +1594,7 @@ export default {
       resetUploadProgressState();
     }
     const handleUploadDialogAfterLeave = () => {
+      if (upload_dialog_visible.value) return;
       resetUploadDialogState();
       releaseDiskModalBodyLockIfIdle();
     }
@@ -1613,6 +1672,7 @@ export default {
     }
 
     const handleRenameDialogAfterLeave = () => {
+      if (rename_dialog_visible.value) return;
       handleRenameDialogClosed();
       releaseDiskModalBodyLockIfIdle();
     }
@@ -1680,6 +1740,14 @@ export default {
     })
     }
 
+    // Opening the dialog with Enter also moves focus into this field.
+    // A keyup listener would confirm on release of that very same key.
+    const handleRenameEnter = (event) => {
+      if (event.isComposing || event.keyCode === 229 || event.repeat) return;
+      event.preventDefault();
+      confirmRenameDialog();
+    }
+
     const confirmRenameDialog = () => {
       const value = rename_draft.value;
       const validationMessage = validateRenameValue(rename_dialog_type.value, value);
@@ -1728,6 +1796,7 @@ export default {
       clearDeleteBackdropPointer();
     }
     const handleDeleteDialogAfterLeave = () => {
+      if (delete_dialog_visible.value) return;
       resetDeleteDialogState();
       releaseDiskModalBodyLockIfIdle();
     }
@@ -1745,7 +1814,10 @@ export default {
     }
 
     const submitCreateDirectory = () => {
+      if (creating.value) return;
+      creating.value = true;
       $.ajax({
+        complete() { creating.value = false; },
         url: `${BASE_URL}/api/directory/create/`,
         type: "POST",
         data: {
@@ -2552,9 +2624,10 @@ export default {
         store.commit("setReadingFileId", id);
         store.commit("setReadingFileName", file_name);
         store.commit("setReadingFileType", normalizedType);
-        ElMessage.info(
-          t('fileDisk.selected')
-        );
+        ElMessage.info({
+          message: t('fileDisk.selected'),
+          customClass: 'disk-selection-message',
+        });
     }
 
     const getFileURL = (id) => {
@@ -2633,13 +2706,13 @@ export default {
       openMobileSortSheet,
       applyMobileSortOption,
       toggleSort,
+      breadcrumbs,
       can_go_parent_directory,
+      directoryLoading, directoryHint, creating, createHint,
       show_directory_feedback,
       directory_feedback_message,
       directory_feedback_detail,
       directory_feedback_tone,
-      disk_modal_transition_duration: DISK_MODAL_TRANSITION_DURATION,
-      disk_modal_transition_style: DISK_MODAL_TRANSITION_STYLE,
       new_dir_name,
       show_upload_progress,
       upload_dialog_visible,
@@ -2686,6 +2759,7 @@ export default {
       handleUploadDialogAfterLeave,
       openRenameDialog,
       cancelRenameDialog,
+      handleRenameEnter,
       confirmRenameDialog,
       handleRenameDialogAfterLeave,
       openDeleteDialog,
@@ -2720,7 +2794,7 @@ div.content-field.file-disk-page {
   box-shadow: var(--shadow-medium);
   backdrop-filter: blur(18px) saturate(145%);
   -webkit-backdrop-filter: blur(18px) saturate(145%);
-  --entry-meta-width: 9rem;
+  --entry-meta-width: 10rem;
   --entry-actions-width: 7rem;
 }
 
@@ -2769,142 +2843,130 @@ div.content-field.login-reminder-field {
 }
 
 .breadcrumb-scroll {
+  flex: 1 1 0;
   display: flex;
   align-items: center;
-  flex: 1 1 auto;
+  gap: 2px;
   min-width: 0;
-  min-height: 2.25rem;
   overflow-x: auto;
-  overflow-y: visible;
-  padding: 0;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
-:deep(.breadcrumb-scroll .el-breadcrumb) {
-  display: flex;
-  flex-wrap: nowrap;
-  width: max-content;
-  min-width: 100%;
-  align-items: center;
-  min-height: 1.9rem;
-}
-
-:deep(.breadcrumb-scroll .el-breadcrumb__item) {
-  display: inline-flex;
-  align-items: center;
-}
-
-:deep(.ep-breadcrumb-item .el-breadcrumb__inner) {
-  display: inline-flex;
-  align-items: center;
-  max-width: min(18rem, 50vw);
-  min-width: 0;
-  min-height: 1.5rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 1rem;
-  line-height: 1.5;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: color 0.15s ease;
-}
-
-:deep(.breadcrumb-scroll .el-breadcrumb__separator) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.5rem;
-  font-size: 1rem;
-  line-height: 1.5;
-}
-
-:deep(.ep-breadcrumb-item .el-breadcrumb__inner:hover) {
-  color: var(--accent-strong);
-}
+.path-separator { color: var(--text-muted); }
 
 .breadcrumb-item-text {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
+  flex: none;
+  min-width: 44px;
+  max-width: min(18rem, 100%);
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-secondary);
+  font-size: .94rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1.5;
-  cursor: pointer;
 }
 
-@media (min-width: 641px) {
-  .breadcrumb-actions {
-    gap: 3px;
+.breadcrumb-item-text[aria-current] {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .breadcrumb-item-text:hover {
+    background: var(--surface-soft-hover);
+    color: var(--text-accent);
+  }
+
+  .entry-sort-button:hover {
+    color: var(--text-accent);
   }
 }
 
+/* The circular face can be smaller than the touch target. */
 .icon-action {
+  --face-size: 38px;
+  --face-border: var(--border-strong);
+  --face-fill: var(--surface-card-strong);
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: var(--face-size);
+  height: var(--face-size);
   padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface-card-strong);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
   color: var(--text-secondary);
   line-height: 1;
-  transition: color 0.15s ease, transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.icon-action:hover {
-  color: var(--accent-strong);
-  border-color: var(--border-accent);
-  background: var(--surface-soft-hover);
-  transform: translateY(-1px);
+.icon-action::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  margin: auto;
+  width: var(--face-size);
+  height: var(--face-size);
+  border: 1px solid var(--face-border);
+  border-radius: inherit;
+  background-color: var(--face-fill);
+  pointer-events: none;
+  transition: background-color var(--dur-release) var(--ease-out),
+              border-color var(--dur-release) var(--ease-out);
 }
 
-.icon-action:disabled,
-.icon-action:disabled:hover {
+.icon-action:disabled {
+  --face-border: var(--border-soft);
+  --face-fill: var(--surface-soft);
   cursor: not-allowed;
-  transform: none;
-  border-color: var(--border-soft);
-  background: var(--surface-soft);
   color: var(--text-muted);
 }
 
-.icon-action--plain {
-  width: 2.25rem;
-  height: 2.25rem;
-}
+.icon-action:disabled::before { transition: none; }
 
-.mobile-sort-trigger {
-  display: none;
-}
-
+.mobile-sort-trigger,
 .mobile-parent-action {
   display: none;
 }
 
 .mobile-sort-trigger--active {
-  border-color: var(--border-accent);
-  background: var(--surface-accent);
-  color: var(--accent-strong);
+  --face-border: var(--border-accent);
+  --face-fill: var(--surface-accent);
+  color: var(--text-accent);
 }
 
-.icon-action--danger {
-  border-color: var(--border-strong);
-  background: var(--surface-card-strong);
-  color: var(--text-secondary);
-}
+@media (hover: hover) {
+  .icon-action:not(:disabled):hover {
+    --face-border: var(--border-accent);
+    --face-fill: var(--surface-soft-hover);
+    color: var(--text-accent);
+  }
 
-.icon-action--danger:hover {
-  border-color: color-mix(in srgb, var(--danger) 42%, var(--border-strong));
-  background: color-mix(in srgb, var(--danger) 12%, var(--surface-soft-hover));
-  color: color-mix(in srgb, var(--danger) 92%, var(--text-primary));
+  .icon-action:hover::before {
+    transition-duration: var(--dur-press);
+  }
+
+  .icon-action--danger:not(:disabled):hover {
+    --face-border: color-mix(in srgb, var(--danger) 42%, var(--border-strong));
+    --face-fill: color-mix(in srgb, var(--danger) 12%, var(--surface-soft-hover));
+    color: color-mix(in srgb, var(--danger) 92%, var(--text-primary));
+  }
 }
 
 .table-header {
   font-size: 0.86rem;
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -2931,16 +2993,15 @@ div.content-field.login-reminder-field {
 
 .directory-feedback__detail {
   max-width: 32rem;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 0.86rem;
   line-height: 1.6;
   word-break: break-word;
 }
 
-.directory-feedback--loading .directory-feedback__message {
-  color: var(--text-muted);
-  animation: directory-feedback-pulse 1.15s ease-in-out infinite alternate;
-}
+.disk-results { position: relative; display: flow-root; }
+.directory-loading { min-height: 13rem; }
+.directory-empty-icon { margin-bottom: 6px; color: var(--text-accent); }
 
 .directory-feedback--error .directory-feedback__message {
   color: color-mix(in srgb, var(--danger) 88%, var(--text-primary));
@@ -2948,16 +3009,6 @@ div.content-field.login-reminder-field {
 
 .entry-card + .entry-card {
   margin-top: 6px;
-}
-
-@keyframes directory-feedback-pulse {
-  from {
-    opacity: 0.6;
-  }
-
-  to {
-    opacity: 1;
-  }
 }
 
 .entry-row {
@@ -2969,13 +3020,17 @@ div.content-field.login-reminder-field {
   border: 1px solid var(--border-muted);
   border-radius: 12px;
   background: var(--surface-card-strong);
-  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.entry-card:hover .entry-row {
-  background: var(--surface-soft-hover);
+@media (hover: hover) {
+  .entry-card:hover .entry-row {
+    background: var(--surface-soft-hover);
+    border-color: var(--border-accent);
+  }
+}
+
+.entry-card:focus-within .entry-row {
   border-color: var(--border-accent);
-  box-shadow: var(--shadow-accent);
 }
 
 .entry-row--header {
@@ -2994,13 +3049,12 @@ div.content-field.login-reminder-field {
   gap: 6px;
   min-width: 0;
   width: 100%;
-  padding: 6px 8px;
+  padding: 6px 0;
   border: 0;
   border-radius: 10px;
   background: transparent;
   color: inherit;
   text-align: left;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
 .entry-sort-button:focus {
@@ -3011,16 +3065,8 @@ div.content-field.login-reminder-field {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-soft) 88%, transparent);
 }
 
-.entry-sort-button:hover {
-  transform: translateY(-1px);
-}
-
-.entry-sort-button:active {
-  transform: translateY(1px);
-}
-
 .entry-sort-button.is-active {
-  color: var(--text-secondary);
+  color: var(--text-accent);
 }
 
 .entry-sort-button__label {
@@ -3037,22 +3083,28 @@ div.content-field.login-reminder-field {
   flex-shrink: 0;
   width: 0.95rem;
   height: 0.95rem;
-  color: var(--text-faint);
-  opacity: 0.55;
-  transition: opacity 0.15s ease, color 0.15s ease;
+  color: var(--text-secondary);
+  opacity: .78;
 }
 
-.entry-sort-button:hover .entry-sort-button__indicator,
 .entry-sort-button.is-active .entry-sort-button__indicator {
   opacity: 1;
 }
 
+@media (hover: hover) {
+  .entry-sort-button:hover .entry-sort-button__indicator {
+    opacity: 1;
+  }
+}
+
 .entry-sort-button__indicator.is-asc,
 .entry-sort-button__indicator.is-desc {
-  color: var(--accent-strong);
+  color: var(--text-accent);
 }
 
 .entry-name {
+  min-height: 32px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   min-width: 0;
@@ -3065,8 +3117,10 @@ div.content-field.login-reminder-field {
   text-align: left;
 }
 
-.entry-name--interactive:hover {
-  color: var(--accent-strong);
+@media (hover: hover) {
+  .entry-name--interactive:hover {
+    color: var(--text-accent);
+  }
 }
 
 .entry-name__text {
@@ -3093,10 +3147,9 @@ div.content-field.login-reminder-field {
 }
 
 .entry-card--directory .entry-icon--directory {
-  width: 1rem;
-  height: 1rem;
-  position: relative;
-  top: -1px;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--text-accent);
 }
 
 .entry-icon__svg {
@@ -3113,29 +3166,22 @@ div.content-field.login-reminder-field {
   margin: 0;
 }
 
-.entry-actions .icon-action {
-  position: relative;
-}
-
-.entry-actions .icon-action__svg {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-}
-
 .entry-card--directory .entry-name__text {
   line-height: 1.25;
 }
 
 .entry-type-badge {
   flex-shrink: 0;
+  max-width: 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   min-width: 2.75rem;
   padding: 0.12rem 0.4rem;
   border-radius: 999px;
-  background: var(--surface-soft);
-  color: var(--text-secondary);
-  font-size: 0.66rem;
+  background: var(--surface-accent);
+  color: var(--text-accent);
+  font-size: 0.69rem;
   font-weight: 700;
   text-align: center;
   letter-spacing: 0.04em;
@@ -3146,16 +3192,16 @@ div.content-field.login-reminder-field {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  color: var(--text-muted);
-  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  font-size: .8rem;
 }
 
 .entry-meta__label {
   display: none;
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--text-faint);
-  text-transform: uppercase;
+  color: var(--text-secondary);
   letter-spacing: 0.04em;
 }
 
@@ -3181,13 +3227,18 @@ div.content-field.login-reminder-field {
 }
 
 .entry-actions .icon-action {
-  width: 2rem;
-  height: 2rem;
+  --face-size: 32px;
+}
+
+@media (max-width: 767px), (any-pointer: coarse) {
+  .icon-action { --face-size: 36px; }
+  .entry-actions .icon-action { --face-size: 34px; }
+  .breadcrumb-actions, .page-actions { gap: 2px; }
 }
 
 .entry-actions--header {
   justify-content: flex-end;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 :deep(.el-popover__reference) {
@@ -3202,7 +3253,6 @@ div.content-field.login-reminder-field {
   gap: 14px;
   width: 100%;
   --upload-switcher-radius: 999px;
-  --upload-tab-morph-timing: cubic-bezier(0.22, 1, 0.36, 1);
   --upload-accent-surface: color-mix(in srgb, var(--accent) 6%, var(--surface-accent-strong));
   --upload-accent-surface-hover: color-mix(in srgb, var(--accent) 10%, var(--surface-soft-hover));
   --upload-accent-surface-disabled: color-mix(in srgb, var(--accent) 5%, var(--surface-card-muted));
@@ -3272,16 +3322,21 @@ div.content-field.login-reminder-field {
         transparent
       );
   pointer-events: none;
-  transition:
-    transform 0.24s var(--upload-tab-morph-timing),
-    width 0.24s var(--upload-tab-morph-timing);
-  will-change: transform, width;
+}
+
+.upload-switcher:not(.is-interacting):focus-within .upload-switcher__thumb {
+  transition: transform var(--dur-state) var(--ease-move);
+}
+
+.upload-switcher.is-interacting .upload-switcher__thumb {
+  transition: none;
 }
 
 .upload-switcher__option {
   position: relative;
   z-index: 1;
   min-width: 5.2rem;
+  flex: 1 0 0;
   min-height: 2.1rem;
   padding: 0 0.9rem;
   border: 0;
@@ -3298,12 +3353,6 @@ div.content-field.login-reminder-field {
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
-
-  transition:
-    transform 0.16s ease,
-    color 0.16s ease,
-    background-color 0.16s ease,
-    box-shadow 0.16s ease;
 }
 
 /*
@@ -3326,8 +3375,11 @@ div.content-field.login-reminder-field {
  * 下沉状态会立即跟随到 File，
  * 不会继续黏在最初按下的按钮上。
  */
+
 .upload-switcher__option.is-pointed {
-  transform: translateY(1px);
+  transform: var(--press);
+  opacity: .84;
+  transition: none;
 }
 
 /*
@@ -3424,7 +3476,7 @@ div.content-field.login-reminder-field {
 
 .disk-simple-card__icon--directory {
   background: color-mix(in srgb, var(--accent) 10%, var(--surface-card-muted));
-  color: var(--accent-strong);
+  color: var(--text-accent);
 }
 
 .disk-simple-card__icon--file {
@@ -3463,7 +3515,7 @@ div.content-field.login-reminder-field {
   margin: -2px 2px 0;
   font-size: 0.76rem;
   line-height: 1.45;
-  color: var(--danger);
+  color: var(--notes-error);
   font-weight: 600;
 }
 
@@ -3482,10 +3534,12 @@ div.content-field.login-reminder-field {
   color: var(--text-secondary);
 }
 
-.disk-dialog-button.upload-clear-button:not(:disabled):hover {
-  border-color: var(--border-accent);
-  background: var(--surface-soft-hover);
-  color: var(--text-primary);
+@media (hover: hover) {
+  .disk-dialog-button.upload-clear-button:not(:disabled):hover {
+    border-color: var(--border-accent);
+    background: var(--surface-soft-hover);
+    color: var(--text-primary);
+  }
 }
 
 .disk-dialog-button.upload-clear-button:disabled,
@@ -3533,10 +3587,17 @@ div.content-field.login-reminder-field {
 .mobile-sort-sheet {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  height: 100%;
-  padding: 10px 14px calc(16px + env(safe-area-inset-bottom));
+  gap: 10px;
+  /* Grow with the options, then let only the list scroll. */
+  max-height: 85vh;
+  max-height: 85dvh;
+  padding: 10px 14px max(12px, env(safe-area-inset-bottom, 0px));
   background: transparent;
+}
+
+.mobile-sort-sheet__handle,
+.mobile-sort-sheet__header {
+  flex: none;
 }
 
 .mobile-sort-sheet__handle {
@@ -3565,11 +3626,15 @@ div.content-field.login-reminder-field {
 }
 
 .mobile-sort-sheet__options {
+  flex: 0 1 auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  margin: -4px;
 }
 
 .mobile-sort-option {
@@ -3578,24 +3643,22 @@ div.content-field.login-reminder-field {
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  padding: 0.9rem 1rem;
+  min-height: 46px;
+  flex: none;
+  padding: .65rem 1rem;
   border: 1px solid color-mix(in srgb, var(--border-soft) 86%, transparent);
   border-radius: 16px;
   background: color-mix(in srgb, var(--surface-card-strong) 92%, transparent);
   color: var(--text-secondary);
   text-align: left;
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 28%, transparent);
-  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.mobile-sort-option:hover {
-  transform: translateY(-1px);
-  border-color: var(--border-accent);
-  background: var(--surface-soft-hover);
-}
-
-.mobile-sort-option:active {
-  transform: translateY(1px);
+@media (hover: hover) {
+  .mobile-sort-option:hover {
+    border-color: var(--border-accent);
+    background: var(--surface-soft-hover);
+  }
 }
 
 .mobile-sort-option.is-active {
@@ -3605,7 +3668,7 @@ div.content-field.login-reminder-field {
     color-mix(in srgb, var(--accent) 10%, var(--surface-card-strong)) 0%,
     color-mix(in srgb, var(--accent-soft) 68%, var(--surface-elevated)) 100%
   );
-  color: var(--accent-strong);
+  color: var(--text-accent);
   box-shadow:
     0 10px 22px color-mix(in srgb, var(--accent-soft) 46%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 18%, transparent);
@@ -3639,6 +3702,16 @@ div.content-field.login-reminder-field {
   min-width: 0;
 }
 
+@media (max-width: 640px) {
+  .disk-action-footer { gap: 10px; }
+  .disk-action-footer > .disk-dialog-button {
+    padding-inline: 8px;
+    font-size: .875rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+}
+
 .disk-dialog-button {
   display: inline-flex;
   align-items: center;
@@ -3653,16 +3726,6 @@ div.content-field.login-reminder-field {
   font-size: 0.82rem;
   font-weight: 700;
   line-height: 1;
-  transition:
-    transform 0.16s ease,
-    border-color 0.16s ease,
-    background 0.16s ease,
-    color 0.16s ease,
-    box-shadow 0.16s ease;
-}
-
-.disk-dialog-button:hover {
-  transform: translateY(-1px);
 }
 
 .disk-dialog-button:disabled,
@@ -3672,9 +3735,11 @@ div.content-field.login-reminder-field {
   box-shadow: none;
 }
 
-.disk-dialog-button--ghost:hover {
-  border-color: var(--border-accent);
-  background: var(--surface-soft-hover);
+@media (hover: hover) {
+  .disk-dialog-button--ghost:hover {
+    border-color: var(--border-accent);
+    background: var(--surface-soft-hover);
+  }
 }
 
 .disk-dialog-button--ghost-danger {
@@ -3688,17 +3753,19 @@ div.content-field.login-reminder-field {
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 52%, transparent);
 }
 
-.disk-dialog-button--ghost-danger:hover {
-  border-color: var(--disk-delete-ghost-border-hover);
-  background: linear-gradient(
-    180deg,
-    var(--disk-delete-ghost-surface-top-hover) 0%,
-    var(--disk-delete-ghost-surface-bottom-hover) 100%
-  );
-  color: var(--disk-delete-ghost-text-hover);
-  box-shadow:
-    0 10px 20px color-mix(in srgb, var(--danger) 10%, transparent),
-    inset 0 1px 0 color-mix(in srgb, white 60%, transparent);
+@media (hover: hover) {
+  .disk-dialog-button--ghost-danger:hover {
+    border-color: var(--disk-delete-ghost-border-hover);
+    background: linear-gradient(
+      180deg,
+      var(--disk-delete-ghost-surface-top-hover) 0%,
+      var(--disk-delete-ghost-surface-bottom-hover) 100%
+    );
+    color: var(--disk-delete-ghost-text-hover);
+    box-shadow:
+      0 10px 20px color-mix(in srgb, var(--danger) 10%, transparent),
+      inset 0 1px 0 color-mix(in srgb, white 60%, transparent);
+  }
 }
 
 .disk-dialog-button--accent {
@@ -3708,17 +3775,19 @@ div.content-field.login-reminder-field {
     color-mix(in srgb, var(--accent) 14%, var(--surface-card-strong)) 0%,
     color-mix(in srgb, var(--accent) 10%, var(--surface-accent-strong)) 100%
   );
-  color: var(--accent-strong);
+  color: var(--text-accent);
   box-shadow: 0 12px 22px color-mix(in srgb, var(--accent-soft) 90%, transparent);
 }
 
-.disk-dialog-button--accent:hover {
-  border-color: color-mix(in srgb, var(--accent-strong) 52%, var(--border-accent));
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent) 20%, var(--surface-card-strong)) 0%,
-    color-mix(in srgb, var(--accent) 14%, var(--surface-soft-hover)) 100%
-  );
+@media (hover: hover) {
+  .disk-dialog-button--accent:hover {
+    border-color: color-mix(in srgb, var(--accent-strong) 52%, var(--border-accent));
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent) 20%, var(--surface-card-strong)) 0%,
+      color-mix(in srgb, var(--accent) 14%, var(--surface-soft-hover)) 100%
+    );
+  }
 }
 
 .disk-dialog-button--accent:disabled,
@@ -3741,20 +3810,22 @@ div.content-field.login-reminder-field {
     inset 0 1px 0 color-mix(in srgb, white 28%, transparent);
 }
 
-.disk-dialog-button--danger:hover {
-  border-color: color-mix(
-    in srgb,
-    var(--disk-delete-solid-surface-bottom-hover) 82%,
-    var(--disk-delete-solid-surface-top-hover)
-  );
-  background: linear-gradient(
-    180deg,
-    var(--disk-delete-solid-surface-top-hover) 0%,
-    var(--disk-delete-solid-surface-bottom-hover) 100%
-  );
-  box-shadow:
-    var(--disk-delete-solid-shadow-hover),
-    inset 0 1px 0 color-mix(in srgb, white 36%, transparent);
+@media (hover: hover) {
+  .disk-dialog-button--danger:hover {
+    border-color: color-mix(
+      in srgb,
+      var(--disk-delete-solid-surface-bottom-hover) 82%,
+      var(--disk-delete-solid-surface-top-hover)
+    );
+    background: linear-gradient(
+      180deg,
+      var(--disk-delete-solid-surface-top-hover) 0%,
+      var(--disk-delete-solid-surface-bottom-hover) 100%
+    );
+    box-shadow:
+      var(--disk-delete-solid-shadow-hover),
+      inset 0 1px 0 color-mix(in srgb, white 36%, transparent);
+  }
 }
 
 .disk-dialog-button--danger:focus-visible {
@@ -3779,11 +3850,12 @@ div.content-field.login-reminder-field {
   border-radius: 12px;
   background: color-mix(in srgb, var(--surface-card-muted) 86%, transparent);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--border-soft) 82%, transparent) inset;
-  transition: box-shadow 0.16s ease, background 0.16s ease;
 }
 
-:deep(.upload-dialog__input .el-input__wrapper:hover) {
-  box-shadow: 0 0 0 1px var(--border-accent) inset;
+@media (hover: hover) {
+  :deep(.upload-dialog__input .el-input__wrapper:hover) {
+    box-shadow: 0 0 0 1px var(--border-accent) inset;
+  }
 }
 
 :deep(.upload-dialog__input .el-input__wrapper.is-focus) {
@@ -3809,17 +3881,18 @@ div.content-field.login-reminder-field {
   border-radius: 12px;
   border: 1px dashed color-mix(in srgb, var(--border-accent) 68%, var(--border-soft));
   background: transparent;
-  transition: border-color 0.16s ease, background 0.16s ease;
 }
 
-:deep(.upload-demo--simple .el-upload-dragger:hover) {
-  border-color: var(--border-accent);
-  background: color-mix(in srgb, var(--accent) 4%, transparent);
+@media (hover: hover) {
+  :deep(.upload-demo--simple .el-upload-dragger:hover) {
+    border-color: var(--border-accent);
+    background: color-mix(in srgb, var(--accent) 4%, transparent);
+  }
 }
 
 :deep(.upload-demo--simple .el-icon--upload) {
   margin-bottom: 8px;
-  color: var(--accent-strong);
+  color: var(--text-accent);
 }
 
 :deep(.upload-demo--simple .el-icon--upload svg) {
@@ -3868,13 +3941,60 @@ div.content-field.login-reminder-field {
   background: var(--upload-accent-surface);
 }
 
-.upload-dialog-button.disk-dialog-button--accent:hover {
-  background: var(--upload-accent-surface-hover);
+@media (hover: hover) {
+  .upload-dialog-button.disk-dialog-button--accent:hover {
+    background: var(--upload-accent-surface-hover);
+  }
 }
 
 .upload-dialog-button.disk-dialog-button--accent:disabled,
 .upload-dialog-button.disk-dialog-button--accent:disabled:hover {
   background: var(--upload-accent-surface-disabled);
+}
+
+/* Mobile upload controls keep their 44px targets around smaller faces. */
+@media (max-width: 767px), (any-pointer: coarse) {
+  .upload-dialog__shell { gap: 10px; }
+  .disk-simple-card--upload { gap: 8px; }
+
+  .upload-switcher { gap: 2px; }
+  .upload-switcher__option {
+    min-width: 4.5rem;
+    margin-block: -5px;
+    padding-inline: .7rem;
+    font-size: .8rem;
+    border-block: 5px solid transparent;
+    background-clip: padding-box;
+  }
+  .upload-switcher .upload-switcher__option.is-pending { background-clip: padding-box; }
+
+  .upload-actions {
+    gap: 2px;
+    margin-inline-end: -4px;
+  }
+
+  .upload-actions > .disk-dialog-button {
+    min-width: 5.5rem;
+    margin: 0;
+    padding: 0 1rem;
+    font-size: .8125rem;
+    line-height: 1.25;
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+  .upload-dialog__shell .upload-actions > .disk-dialog-button:is(:enabled, :disabled) {
+    border: 4px solid transparent;
+    background-clip: padding-box;
+  }
+  .upload-actions > .upload-dialog-button {
+    box-shadow: inset 0 0 0 1px var(--border-accent);
+  }
+  .upload-actions > .notes-submit {
+    min-width: 7rem;
+    padding-inline: 28px;
+  }
+  .upload-actions > .disk-dialog-button:disabled {
+    box-shadow: inset 0 0 0 1px var(--border-soft);
+  }
 }
 
 :deep(.disk-action-input .el-input__wrapper) {
@@ -3883,11 +4003,12 @@ div.content-field.login-reminder-field {
   border-radius: 12px;
   background: color-mix(in srgb, var(--surface-card-muted) 94%, transparent);
   box-shadow: 0 0 0 1px var(--border-soft) inset;
-  transition: box-shadow 0.16s ease, background 0.16s ease, transform 0.16s ease;
 }
 
-:deep(.disk-action-input .el-input__wrapper:hover) {
-  box-shadow: 0 0 0 1px var(--border-accent) inset;
+@media (hover: hover) {
+  :deep(.disk-action-input .el-input__wrapper:hover) {
+    box-shadow: 0 0 0 1px var(--border-accent) inset;
+  }
 }
 
 :deep(.disk-action-input .el-input__wrapper.is-focus) {
@@ -3908,6 +4029,13 @@ div.content-field.login-reminder-field {
     padding: 10px;
   }
 
+  .disk-toolbar {
+    flex-wrap: nowrap;
+    margin-bottom: 6px;
+    gap: 6px;
+    padding-inline: 5px 11px;
+  }
+
   .mobile-sort-trigger {
     display: inline-flex;
   }
@@ -3918,52 +4046,71 @@ div.content-field.login-reminder-field {
 
   .entry-row {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "name actions"
-      "created created"
-      "updated updated";
-    gap: 10px;
-    align-items: start;
+    grid-template-areas: "name actions";
+    gap: 4px 8px;
+    align-items: center;
+    padding: 6px 10px;
   }
 
-  .entry-name {
-    grid-area: name;
-    padding-top: 2px;
+  .entry-card--file .entry-row {
+    grid-template-areas: "name actions" "created actions" "updated actions";
+    padding-bottom: 10px;
   }
 
-  .entry-meta--created {
-    grid-area: created;
-  }
+  .entry-name { grid-area: name; }
+  .entry-actions { grid-area: actions; gap: 2px; }
+  .entry-meta--created { grid-area: created; }
+  .entry-meta--updated { grid-area: updated; }
+  .entry-card--directory .entry-meta { display: none; }
 
-  .entry-meta--updated {
-    grid-area: updated;
-  }
-
-  .entry-actions {
-    grid-area: actions;
-    align-self: start;
+  .entry-meta {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    font-size: .77rem;
   }
 
   .entry-meta__label {
-    display: inline-block;
+    display: block;
+    flex: none;
+    min-width: 4.2em;
+    color: var(--text-secondary);
+    letter-spacing: 0;
+    font-weight: 500;
   }
+}
 
-  .entry-card--directory .entry-meta {
-    display: none;
+@media (max-width: 575px) {
+  .entry-card--file .entry-row {
+    grid-template-areas: "name name" "created actions" "updated actions";
+    gap: 2px 6px;
+    padding: 4px 10px 8px;
   }
+  .entry-card--file .entry-name__text {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .entry-meta__label { min-width: 3em; }
+  .entry-meta__value { font-size: .75rem; white-space: normal; overflow-wrap: anywhere; }
 }
 
-:deep(.mobile-sort-drawer) {
-  border-radius: 22px 22px 0 0;
-  background: transparent;
+@media (max-width: 379px) {
+  .entry-meta { flex-wrap: wrap; row-gap: 0; }
+  .entry-meta__label { font-size: .7rem; }
+  .entry-actions { gap: 0; }
+  .entry-meta__value { font-size: .73rem; }
 }
 
-:deep(.mobile-sort-drawer .el-drawer__header) {
-  display: none;
+@media (max-width: 359px) {
+  .entry-meta { flex-direction: column; gap: 0; }
 }
 
-:deep(.mobile-sort-drawer .el-drawer__body) {
-  padding: 0;
+@media (any-pointer: coarse) and (min-width: 992px) {
+  div.content-field.file-disk-page { --entry-actions-width: 9rem; }
 }
 
 @media (max-width: 768px) {
@@ -3981,23 +4128,10 @@ div.content-field.login-reminder-field {
     display: inline-flex;
   }
 
-  .disk-toolbar {
-    align-items: stretch;
-    margin-bottom: 8px;
-  }
-
-  .breadcrumb-wrapper {
-    flex-basis: 100%;
-  }
-
-  .page-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-
-  .entry-row {
-    padding: 8px 10px;
-  }
+  .disk-toolbar { gap: 4px; }
+  .breadcrumb-wrapper { flex: 1 1 0; gap: 2px; }
+  .breadcrumb-item-text { font-size: .88rem; padding-inline: 4px; }
+  .entry-row { padding: 6px 10px; }
 
   .entry-name__text {
     font-size: 0.9rem;
@@ -4007,7 +4141,6 @@ div.content-field.login-reminder-field {
     min-width: 2.55rem;
     font-size: 0.62rem;
   }
-
 }
 
 @media (max-width: 480px) {
@@ -4015,7 +4148,17 @@ div.content-field.login-reminder-field {
     margin-top: 4px;
     padding: 8px;
   }
+}
 
+@media (max-width: 379px) {
+  .disk-toolbar { padding-inline-start: 2px; }
+  .page-actions { gap: 0; }
+}
+
+@media (max-width: 319px) {
+  .disk-toolbar { flex-wrap: wrap; }
+  .breadcrumb-wrapper { flex-basis: 100%; }
+  .page-actions { width: 100%; justify-content: space-evenly; }
 }
 
 @media (max-width: 340px) {
@@ -4030,6 +4173,46 @@ div.content-field.login-reminder-field {
     width: 2.5rem;
     height: 2.5rem;
   }
+}
+
+.skeleton-heading {
+  min-height: 33px;
+  font-size: .86rem;
+  color: var(--text-secondary);
+}
+.skeleton-row i {
+  display: block;
+  width: 72%;
+  height: .72rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-secondary) 12%, transparent);
+}
+.skeleton-row .entry-actions i { width: 32px; height: 32px; }
+.skeleton-row .entry-meta { min-height: 1.2rem; align-items: center; }
+.skeleton-row .entry-name { min-height: 32px; }
+.entry-card:nth-child(odd) .skeleton-row .entry-name i { width: 52%; }
+
+@media (any-pointer: coarse), (max-width: 767px) {
+  .skeleton-row .entry-name, .skeleton-row .entry-actions { min-height: 44px; }
+  .skeleton-row .entry-actions i {
+    width: 34px;
+    height: 34px;
+    margin-inline: 5px;
+  }
+}
+@media (max-width: 991px) {
+  .skeleton-heading {
+    display: block;
+    min-height: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+@media (max-width: 359px) {
+  .skeleton-row .entry-meta { min-height: 2.2rem; justify-content: center; align-items: flex-start; }
 }
 
 /* Empty directory upload action */
@@ -4060,7 +4243,7 @@ div.content-field.login-reminder-field {
     var(--accent) 7%,
     var(--surface-card-strong)
   );
-  color: var(--accent-strong);
+  color: var(--text-accent);
 
   box-shadow: 0 1px 3px color-mix(
     in srgb,
@@ -4077,13 +4260,6 @@ div.content-field.login-reminder-field {
   cursor: pointer;
 
   -webkit-tap-highlight-color: transparent;
-
-  transition:
-    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    border-color 160ms ease,
-    background 160ms ease,
-    color 160ms ease,
-    box-shadow 160ms ease;
 }
 
 .directory-empty-upload span {
@@ -4094,15 +4270,11 @@ div.content-field.login-reminder-field {
   width: 15px;
   height: 15px;
   flex: 0 0 auto;
-
-  transition: transform 160ms ease;
 }
 
 /* Hover feedback: desktop */
 @media (hover: hover) and (pointer: fine) {
   .directory-empty-upload:hover {
-    transform: translateY(-1px);
-
     border-color: color-mix(
       in srgb,
       var(--accent-strong) 42%,
@@ -4121,16 +4293,10 @@ div.content-field.login-reminder-field {
       transparent
     );
   }
-
-  .directory-empty-upload:hover svg {
-    transform: translateY(-1px);
-  }
 }
 
 /* Press feedback */
 .directory-empty-upload:active {
-  transform: translateY(0) scale(0.98);
-
   box-shadow: 0 1px 2px color-mix(
     in srgb,
     var(--accent-soft) 24%,
@@ -4171,18 +4337,33 @@ div.content-field.login-reminder-field {
   }
 }
 
-/* Respect reduced-motion preferences */
-@media (prefers-reduced-motion: reduce) {
-  .directory-empty-upload,
-  .directory-empty-upload svg {
-    transition: none;
-  }
+.disk-dialog-button:disabled,
+.disk-modal__close:disabled,
+.upload-switcher__option:disabled {
+  opacity: .58;
+}
 
-  .directory-empty-upload:hover,
-  .directory-empty-upload:active,
-  .directory-empty-upload:hover svg {
-    transform: none;
+:deep(.upload-progress .el-progress-bar__inner),
+:deep(.upload-demo--simple .el-upload-list__item) {
+  transition: none;
+}
+
+:deep(.upload-progress .el-progress__text) { font-variant-numeric: tabular-nums; }
+:deep(.upload-demo--simple .el-upload-dragger.is-dragover) {
+  border-color: var(--accent-strong);
+  background: var(--surface-accent);
+}
+
+@media (any-pointer: coarse) {
+  :deep(.upload-demo--simple .el-upload-list__item) { min-height: 44px; display: flex; align-items: center; }
+  :deep(.upload-demo--simple .el-upload-list__item .el-icon--close) {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    right: 0;
   }
+  :deep(.upload-demo--simple .el-upload-list__item-status-label) { display: none; }
+  :deep(.upload-demo--simple .el-upload-list__item-info) { width: calc(100% - 44px); }
 }
 </style>
 
@@ -4194,49 +4375,51 @@ body.disk-modal-open {
 .el-overlay.mobile-sort-mask {
   background: transparent !important;
   overflow: hidden;
+  --sheet-time: var(--dur-panel);
+  transition: opacity var(--sheet-time) var(--ease-out);
 }
-
+.el-overlay.mobile-sort-mask.el-drawer-fade-leave-active { --sheet-time: var(--dur-close); }
+.el-overlay.mobile-sort-mask.el-drawer-fade-enter-from,
+.el-overlay.mobile-sort-mask.el-drawer-fade-leave-to {
+  opacity: var(--start-opacity);
+}
 .el-overlay.mobile-sort-mask .el-drawer {
   z-index: 1;
+  background: var(--surface-elevated);
+  transform-origin: bottom;
+  border-radius: 22px 22px 0 0;
+  transition: transform var(--sheet-time) var(--ease-out);
 }
-
-.el-overlay.mobile-sort-mask.el-drawer-fade-enter-active::before,
-.el-overlay.mobile-sort-mask.el-drawer-fade-leave-active::before {
-  transition: opacity var(--el-transition-duration) var(--el-transition-function-fast-bezier);
-  will-change: opacity;
+.el-overlay.mobile-sort-mask.el-drawer-fade-enter-from .btt,
+.el-overlay.mobile-sort-mask.el-drawer-fade-leave-to .btt {
+  transform: var(--panel-from);
 }
-
-.el-overlay.mobile-sort-mask.el-drawer-fade-enter-from::before,
-.el-overlay.mobile-sort-mask.el-drawer-fade-leave-to::before {
-  opacity: 0;
+.el-overlay.mobile-sort-mask .el-drawer__body {
+  flex: none;
+  padding: 0;
+  overflow: hidden;
 }
 
 .disk-modal {
-  --disk-dialog-pop-enter-timing: cubic-bezier(0.22, 0.72, 0.2, 1);
-  --disk-dialog-pop-leave-timing: cubic-bezier(0.32, 0.08, 0.24, 1);
   position: fixed;
   inset: 0;
   z-index: 2100;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 8vh 16px 20px;
+  padding: 8vh 16px max(20px, env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   isolation: isolate;
 }
 
-/* Both modal surfaces paint the same backdrop: the disk modals are rendered by
-   this component, while the mobile sort drawer's overlay node belongs to
-   Element Plus, so the rule is kept global (unscoped) for both. */
+/* The gradient lives here. The fading root applies the blur in motion.css. */
 .el-overlay.mobile-sort-mask::before,
 .disk-modal__backdrop {
   content: "";
   position: absolute;
   inset: 0;
   background: var(--modal-backdrop);
-  backdrop-filter: blur(var(--modal-backdrop-blur)) saturate(126%);
-  -webkit-backdrop-filter: blur(var(--modal-backdrop-blur)) saturate(126%);
   pointer-events: none;
 }
 
@@ -4245,9 +4428,11 @@ body.disk-modal-open {
   z-index: 1;
   width: min(92vw, 540px);
   border: 1px solid color-mix(in srgb, var(--border-soft) 92%, transparent);
-  overflow: hidden;
+  max-height: 84vh;
+  max-height: 84dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: color-mix(in srgb, var(--surface-card-strong) 96%, transparent);
-  will-change: opacity;
 }
 
 .disk-modal__panel.upload-dialog {
@@ -4340,20 +4525,15 @@ body.disk-modal-open {
   border-radius: 999px;
   background: color-mix(in srgb, var(--surface-card-muted) 94%, transparent);
   color: var(--text-secondary);
-  transition:
-    transform 0.16s ease,
-    border-color 0.16s ease,
-    background-color 0.16s ease,
-    color 0.16s ease,
-    box-shadow 0.16s ease;
 }
 
-.disk-modal__close:hover {
-  transform: translateY(-1px);
-  border-color: var(--border-accent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface-soft-hover));
-  color: var(--text-primary);
-  box-shadow: 0 10px 20px color-mix(in srgb, var(--accent-soft) 26%, transparent);
+@media (hover: hover) {
+  .disk-modal__close:hover {
+    border-color: var(--border-accent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface-soft-hover));
+    color: var(--text-primary);
+    box-shadow: 0 10px 20px color-mix(in srgb, var(--accent-soft) 26%, transparent);
+  }
 }
 
 .disk-modal__close:focus {
@@ -4367,7 +4547,11 @@ body.disk-modal-open {
 }
 
 .upload-dialog__header {
-  padding: 14px 16px 0;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-card-strong);
+  padding: 14px 16px 6px;
 }
 
 .upload-dialog__body {
@@ -4382,44 +4566,16 @@ body.disk-modal-open {
   padding: 8px 12px 12px;
 }
 
-.disk-modal-pop-enter-active .disk-modal__backdrop {
-  transition: opacity var(--disk-dialog-pop-enter-duration) var(--disk-dialog-pop-enter-timing);
-}
-
-.disk-modal-pop-leave-active .disk-modal__backdrop {
-  transition: opacity var(--disk-dialog-pop-leave-duration) var(--disk-dialog-pop-leave-timing);
-}
-
-.disk-modal-pop-enter-active .disk-modal__panel {
-  transition: opacity var(--disk-dialog-pop-enter-duration) var(--disk-dialog-pop-enter-timing);
-}
-
-.disk-modal-pop-leave-active .disk-modal__panel {
-  transition: opacity var(--disk-dialog-pop-leave-duration) var(--disk-dialog-pop-leave-timing);
-}
-
-.disk-modal-pop-enter-from .disk-modal__backdrop,
-.disk-modal-pop-leave-to .disk-modal__backdrop {
-  opacity: 0;
-}
-
-.disk-modal-pop-enter-to .disk-modal__backdrop,
-.disk-modal-pop-leave-from .disk-modal__backdrop {
-  opacity: 1;
-}
-
-.disk-modal-pop-enter-from .disk-modal__panel {
-  opacity: 0;
-}
-
-.disk-modal-pop-enter-to .disk-modal__panel,
-.disk-modal-pop-leave-from .disk-modal__panel {
-  opacity: 1;
-}
-
-.disk-modal-pop-leave-to .disk-modal__panel {
-  opacity: 0;
-}
+/* Vue waits on the real root opacity transition, even when durations are zero. */
+.disk-modal-pop-enter-active { transition: opacity var(--dur-panel) var(--ease-out); }
+.disk-modal-pop-leave-active { transition: opacity var(--dur-close) var(--ease-in); }
+.disk-modal-pop-enter-active .disk-modal__panel { transition: transform var(--dur-panel) var(--ease-out); }
+.disk-modal-pop-leave-active .disk-modal__panel { transition: transform var(--dur-close) var(--ease-in); }
+.disk-modal-pop-enter-from,
+.disk-modal-pop-leave-to { opacity: var(--start-opacity); }
+.disk-modal-pop-enter-from .disk-modal__panel,
+.disk-modal-pop-leave-to .disk-modal__panel { transform: var(--panel-from); }
+.disk-modal-pop-leave-active .disk-modal__panel { pointer-events: none; }
 
 @media (max-width: 640px) {
   .disk-action-dialog--rename,
@@ -4430,15 +4586,21 @@ body.disk-modal-open {
 
 @media (max-width: 480px) {
   .disk-modal {
-    padding: 8vh 8px 16px;
+    padding: 8vh 8px max(16px, env(safe-area-inset-bottom));
   }
+}
 
-  .upload-dialog__header {
-    padding: 14px 14px 0;
+@media (max-width: 767px), (any-pointer: coarse) {
+  .upload-dialog__header { padding: 6px 8px 0 14px; }
+  .upload-dialog__body { padding: 4px 14px 10px; }
+  .upload-dialog__header .disk-modal__close {
+    border: 6px solid transparent;
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--border-soft);
   }
-
-  .upload-dialog__body {
-    padding: 6px 14px 14px;
+  .upload-dialog__header .disk-modal__close svg {
+    width: 16px;
+    height: 16px;
   }
 }
 </style>

@@ -151,7 +151,6 @@ export default {
     border-radius: 12px;
     font-weight: 700;
     box-shadow: none;
-    transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
 }
 
 .not-found-button--primary {
@@ -160,11 +159,18 @@ export default {
     color: var(--accent-contrast);
 }
 
-.not-found-button--primary:hover,
 .not-found-button--primary:focus-visible {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--accent-contrast);
+}
+
+@media (hover: hover) {
+  .not-found-button--primary:hover {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--accent-contrast);
+  }
 }
 
 .not-found-button--secondary {
@@ -173,11 +179,18 @@ export default {
     color: var(--text-primary);
 }
 
-.not-found-button--secondary:hover,
 .not-found-button--secondary:focus-visible {
     border-color: color-mix(in srgb, var(--accent) 42%, var(--border-strong));
     background: color-mix(in srgb, var(--surface-soft) 58%, transparent);
     color: var(--text-primary);
+}
+
+@media (hover: hover) {
+  .not-found-button--secondary:hover {
+      border-color: color-mix(in srgb, var(--accent) 42%, var(--border-strong));
+      background: color-mix(in srgb, var(--surface-soft) 58%, transparent);
+      color: var(--text-primary);
+  }
 }
 
 @media (max-width: 860px) {

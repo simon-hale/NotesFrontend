@@ -2,12 +2,12 @@
   <header v-if="show_navbar" class="navbar-shell">
     <div class="container">
       <div class="navbar-frame">
-        <router-link class="navbar-brand" :to="{ name: 'filedisk' }">
-          <span class="navbar-brand__badge">N</span>
+        <router-link class="navbar-brand" :aria-label="t('nav.title')" :to="{ name: 'filedisk' }">
+          <span class="navbar-brand__badge" aria-hidden="true" data-mark="N"></span>
           <span class="navbar-brand__title">{{ t('nav.title') }}</span>
         </router-link>
 
-        <nav class="navbar-links" aria-label="Primary">
+        <nav class="navbar-links" :aria-label="t('nav.primary')">
           <router-link
             v-for="item in nav_items"
             :key="item.name"
@@ -54,11 +54,10 @@
           <router-link
             :to="{ name: 'accountmanagement' }"
             :class="route_name === 'accountmanagement' ? 'navbar-account navbar-account--active' : 'navbar-account'"
-            :aria-label="t('nav.account')"
+            :aria-label="display_name + ' · ' + account_title"
             :title="account_title"
           >
-            <span class="navbar-account__avatar">
-              {{ account_initial }}
+            <span class="navbar-account__avatar" aria-hidden="true" :data-mark="account_initial">
               <span :class="is_logined ? 'navbar-account__presence navbar-account__presence--online' : 'navbar-account__presence'"></span>
             </span>
             <span class="navbar-account__name">{{ display_name }}</span>
@@ -196,6 +195,11 @@ export default {
   justify-self: start;
 }
 
+.navbar-brand__badge::before,
+.navbar-account__avatar::before {
+  content: attr(data-mark);
+}
+
 .navbar-brand__badge {
   display: inline-flex;
   align-items: center;
@@ -239,6 +243,7 @@ export default {
   align-items: center;
   justify-content: center;
   min-width: 82px;
+  min-height: 36px;
   padding: 6px 12px;
   border: 1px solid var(--border-soft);
   border-radius: 999px;
@@ -251,32 +256,28 @@ export default {
   -webkit-backdrop-filter: blur(12px) saturate(155%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   outline: none;
-  transition:
-    color 0.18s ease,
-    border-color 0.18s ease,
-    background-color 0.18s ease,
-    box-shadow 0.18s ease;
 }
 
-.nav-pill:hover {
-  border-color: var(--border-accent);
-  background: var(--surface-soft-hover);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-accent);
+@media (hover: hover) {
+  .nav-pill:hover {
+    border-color: var(--border-accent);
+    background: var(--surface-soft-hover);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-accent);
+  }
 }
 
-.nav-pill--active,
-.nav-pill:focus {
+.nav-pill--active {
   border-color: var(--border-accent);
   background: var(--surface-accent-strong);
-  color: var(--accent-strong);
+  color: var(--text-accent);
   box-shadow: var(--shadow-accent);
 }
 
 .nav-pill:focus-visible {
   border-color: var(--border-accent);
   background: var(--surface-accent-strong);
-  color: var(--accent-strong);
+  color: var(--text-accent);
   box-shadow:
     0 0 0 3px var(--accent-soft),
     var(--shadow-accent);
@@ -285,7 +286,7 @@ export default {
 .nav-pill--active:focus-visible {
   border-color: var(--border-accent);
   background: var(--surface-accent-strong);
-  color: var(--accent-strong);
+  color: var(--text-accent);
   box-shadow: var(--shadow-accent);
 }
 
@@ -309,19 +310,15 @@ export default {
   backdrop-filter: blur(12px) saturate(155%);
   -webkit-backdrop-filter: blur(12px) saturate(155%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  transition:
-    border-color 0.18s ease,
-    background-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease;
 }
 
-.navbar-theme-toggle:hover,
-.navbar-account:hover {
-  border-color: var(--border-accent);
-  background: var(--surface-soft-hover);
-  box-shadow: var(--shadow-accent);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .navbar-theme-toggle:hover,
+  .navbar-account:hover {
+    border-color: var(--border-accent);
+    background: var(--surface-soft-hover);
+    box-shadow: var(--shadow-accent);
+  }
 }
 
 .navbar-theme-toggle:focus-visible,
@@ -347,7 +344,7 @@ export default {
   height: 28px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--surface-soft) 76%, transparent);
-  color: var(--accent-strong);
+  color: var(--text-accent);
   flex-shrink: 0;
   box-shadow: inset 0 0 0 1px var(--border-soft);
 }
@@ -460,6 +457,7 @@ export default {
 
   .nav-pill {
     min-width: max-content;
+    flex-shrink: 0;
     min-height: 44px;
     padding: 10px 12px;
     border-radius: 12px;
@@ -515,7 +513,7 @@ export default {
   }
 
   .nav-pill {
-    min-height: 42px;
+    min-height: 44px;
     padding: 8px 10px;
     font-size: 0.74rem;
   }
@@ -533,14 +531,25 @@ export default {
 
   .navbar-theme-toggle,
   .navbar-account {
-    min-width: 42px;
-    min-height: 42px;
-    width: 42px;
-    height: 42px;
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
   }
 
   .navbar-brand {
     max-width: 114px;
   }
+}
+
+/* Keep the centre links readable alongside long account names. */
+.navbar-account-group { max-width: 100%; }
+.navbar-theme-toggle { flex-shrink: 0; }
+.navbar-account { overflow: hidden; }
+
+@media (max-width: 359px) {
+  .navbar-frame { padding-inline: 5px; gap: 3px; }
+  .navbar-links, .navbar-account-group { gap: 3px; }
+  .nav-pill { min-width: 44px; padding-inline: 7px; }
 }
 </style>

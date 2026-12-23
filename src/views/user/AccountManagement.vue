@@ -78,6 +78,7 @@
                     :key="tab.key"
                     type="button"
                     :class="active_tab === tab.key ? 'account-tab account-tab--active' : 'account-tab'"
+                    :aria-current="active_tab === tab.key ? 'page' : undefined"
                     @click="active_tab = tab.key"
                 >
                     <span class="account-tab__rail"></span>
@@ -746,7 +747,7 @@ export default {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    margin-top: 20px;
+    margin-top: 12px;
 }
 
 .account-tab {
@@ -762,14 +763,14 @@ export default {
     color: var(--text-primary);
     text-align: left;
     box-shadow: var(--shadow-medium);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
 }
 
-.account-tab:hover {
-    border-color: var(--border-accent);
-    background: var(--surface-accent-strong);
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-accent);
+@media (hover: hover) {
+  .account-tab:hover {
+      border-color: var(--border-accent);
+      background: var(--surface-accent-strong);
+      box-shadow: var(--shadow-accent);
+  }
 }
 
 .account-tab--active {
@@ -860,11 +861,12 @@ export default {
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
-    transition: color 0.15s ease, opacity 0.15s ease;
 }
 
-.logout-all-link:hover {
-    color: var(--accent-strong);
+@media (hover: hover) {
+  .logout-all-link:hover {
+      color: var(--text-accent);
+  }
 }
 
 .logout-all-link:focus-visible {
@@ -887,8 +889,10 @@ export default {
     font-weight: 600;
 }
 
-.logout-all-link--muted:hover {
-    color: var(--text-primary);
+@media (hover: hover) {
+  .logout-all-link--muted:hover {
+      color: var(--text-primary);
+  }
 }
 
 .logout-all-error {
@@ -902,11 +906,6 @@ export default {
     border-radius: 999px;
     border-width: 1px;
     font-weight: 700;
-    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
-}
-
-.setting-chip:hover {
-    transform: translateY(-1px);
 }
 
 .setting-chip--inactive {
@@ -915,10 +914,12 @@ export default {
     color: var(--text-primary);
 }
 
-.setting-chip--inactive:hover {
-    border-color: var(--border-accent);
-    background: var(--surface-soft-hover);
-    color: var(--text-accent);
+@media (hover: hover) {
+  .setting-chip--inactive:hover {
+      border-color: var(--border-accent);
+      background: var(--surface-soft-hover);
+      color: var(--text-accent);
+  }
 }
 
 .setting-chip--active {
@@ -927,10 +928,12 @@ export default {
     color: var(--text-accent);
 }
 
-.setting-chip--active:hover {
-    border-color: var(--border-accent);
-    background: var(--surface-soft-hover);
-    color: var(--text-accent);
+@media (hover: hover) {
+  .setting-chip--active:hover {
+      border-color: var(--border-accent);
+      background: var(--surface-soft-hover);
+      color: var(--text-accent);
+  }
 }
 
 .theme-control-block {
@@ -947,7 +950,7 @@ export default {
 
 .theme-palette-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr));
     gap: 10px;
     justify-content: start;
 }
@@ -965,15 +968,15 @@ export default {
     color: var(--text-primary);
     text-align: left;
     font-weight: 700;
-    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
-.theme-palette-button:hover {
-    border-color: var(--border-accent);
-    background: var(--surface-soft-hover);
-    color: var(--text-accent);
-    box-shadow: var(--shadow-accent);
-    transform: translateY(-1px);
+@media (hover: hover) {
+  .theme-palette-button:hover {
+      border-color: var(--border-accent);
+      background: var(--surface-soft-hover);
+      color: var(--text-accent);
+      box-shadow: var(--shadow-accent);
+  }
 }
 
 .theme-palette-button--active {
@@ -1016,7 +1019,7 @@ export default {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
-    width: min(100%, 28rem);
+    width: min(calc(100% - 24px), 28rem);
     margin: 12px auto 0;
     padding: 6px;
     border: 1px solid var(--border-soft);
@@ -1035,31 +1038,33 @@ export default {
     background: transparent;
     color: var(--text-secondary);
     font-weight: 700;
-    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
-.auth-switcher__button:hover {
-    background: var(--surface-soft-hover);
-    color: var(--text-accent);
-    transform: translateY(-1px);
+@media (hover: hover) {
+  .auth-switcher__button:hover {
+      background: var(--surface-soft-hover);
+      color: var(--text-accent);
+  }
 }
 
 .auth-switcher__button--active {
     border-color: var(--border-accent);
     background: var(--surface-accent-strong);
-    color: var(--accent-strong);
+    color: var(--text-accent);
     box-shadow: var(--shadow-accent);
 }
 
-.auth-switcher__button--active:hover {
-    background: var(--surface-accent-strong);
-    color: var(--accent-strong);
+@media (hover: hover) {
+  .auth-switcher__button--active:hover {
+      background: var(--surface-accent-strong);
+      color: var(--text-accent);
+  }
 }
 
 @media (max-width: 991px) {
     .account-layout {
-        grid-template-columns: 1fr;
-        gap: 14px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
     }
 
     .account-sidebar {
@@ -1092,18 +1097,21 @@ export default {
         color: var(--text-primary);
         text-align: left;
         box-shadow: var(--shadow-soft);
-        transition:
-            border-color 0.15s ease,
-            background-color 0.15s ease,
-            box-shadow 0.15s ease;
     }
 
-    .account-mobile-nav__trigger:hover,
     .account-mobile-nav__trigger--open,
     .account-mobile-nav__trigger:focus-visible {
         border-color: var(--border-accent);
         background: var(--surface-soft-hover);
         box-shadow: var(--shadow-accent);
+    }
+
+    @media (hover: hover) {
+      .account-mobile-nav__trigger:hover {
+          border-color: var(--border-accent);
+          background: var(--surface-soft-hover);
+          box-shadow: var(--shadow-accent);
+      }
     }
 
     .account-mobile-nav__trigger:focus-visible {
@@ -1140,14 +1148,11 @@ export default {
         border-bottom: 2px solid var(--text-secondary);
         flex-shrink: 0;
         transform: rotate(45deg);
-        transition:
-            transform 0.18s ease,
-            margin 0.18s ease;
+        transition: transform var(--dur-state) var(--ease-move);
     }
 
     .account-mobile-nav__trigger--open .account-mobile-nav__chevron {
-        margin-top: 4px;
-        transform: rotate(225deg);
+        transform: translateY(4px) rotate(225deg);
     }
 
     .account-mobile-nav__menu {
@@ -1156,13 +1161,16 @@ export default {
         left: 0;
         width: max-content;
         min-width: 100%;
-        max-width: calc(100vw - 32px);
+        max-width: calc(100vw - 96px);
+        max-height: 60vh;
+        max-height: min(60dvh, max(128px, 100dvh - 180px));
+        overscroll-behavior: contain;
         padding: 6px;
         border: 1px solid var(--border-soft);
         border-radius: 16px;
         background: var(--surface-card-strong);
         box-shadow: var(--shadow-medium);
-        overflow: hidden;
+        overflow-y: auto;
     }
 
     .account-mobile-nav__option {
@@ -1176,15 +1184,18 @@ export default {
         background: transparent;
         color: var(--text-primary);
         text-align: left;
-        transition:
-            background-color 0.15s ease,
-            color 0.15s ease;
     }
 
-    .account-mobile-nav__option:hover,
     .account-mobile-nav__option:focus-visible {
         background: var(--surface-soft-hover);
         color: var(--text-accent);
+    }
+
+    @media (hover: hover) {
+      .account-mobile-nav__option:hover {
+          background: var(--surface-soft-hover);
+          color: var(--text-accent);
+      }
     }
 
     .account-mobile-nav__option:focus-visible {
@@ -1198,9 +1209,11 @@ export default {
         font-weight: 700;
     }
 
-    .account-mobile-nav__option--active:hover {
-        background: var(--surface-accent-strong);
-        color: var(--text-accent);
+    @media (hover: hover) {
+      .account-mobile-nav__option--active:hover {
+          background: var(--surface-accent-strong);
+          color: var(--text-accent);
+      }
     }
 
     .account-mobile-nav__option-label {
@@ -1223,24 +1236,23 @@ export default {
 
     .account-mobile-menu-enter-active,
     .account-mobile-menu-leave-active {
-        transition:
-            opacity 0.15s ease,
-            transform 0.15s ease;
+        transition: opacity var(--dur-state) var(--ease-out), transform var(--dur-state) var(--ease-out);
         transform-origin: top left;
+    }
+
+    .account-mobile-menu-leave-active {
+        transition-duration: var(--dur-hide);
+        pointer-events: none;
     }
 
     .account-mobile-menu-enter-from,
     .account-mobile-menu-leave-to {
-        opacity: 0;
-        transform: translateY(-4px) scale(0.985);
+        opacity: var(--start-opacity);
+        transform: var(--menu-from);
     }
 }
 
 @media (max-width: 576px) {
-    .account-layout {
-        gap: 10px;
-    }
-
     .account-mobile-nav {
         width: max-content;
         max-width: 100%;
@@ -1299,13 +1311,13 @@ export default {
     }
 
     .theme-palette-button__label {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
+        font-size: .9rem;
+        line-height: 1.2;
     }
 
     .auth-switcher {
-        width: min(100%, 30rem);
+        width: min(calc(100% - 24px), 32rem);
         padding: 5px;
         border-radius: 16px;
     }
@@ -1316,5 +1328,23 @@ export default {
         border-radius: 12px;
         font-size: 0.95rem;
     }
+}
+
+.theme-palette-button--active .theme-palette-button__preview {
+    outline: 2px solid var(--text-accent);
+    outline-offset: 2px;
+}
+.settings-current { overflow-wrap: anywhere; }
+
+@media (max-width: 991px) {
+    .account-mobile-nav-container, .account-content > .content-field { padding-inline: 0; }
+    .auth-switcher { max-width: calc(100% - 24px); }
+}
+@media (max-width: 420px) {
+    .theme-palette-button { gap: 8px; padding: 6px 8px; }
+    .theme-palette-button__preview { width: 14px; height: 14px; }
+}
+@media (max-width: 359px) {
+    .theme-palette-grid { grid-template-columns: 1fr; }
 }
 </style>

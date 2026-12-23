@@ -5,19 +5,27 @@
                 <form class="register-form" @submit.prevent>
                     <div class="mb-3">
                         <label for="username" class="form-label">{{ t('auth.username') }}</label>
-                        <input v-model="username" type="text" class="form-control register-input" id="username">
+                        <input v-model="username" type="text" class="form-control register-input" id="username" autocomplete="username">
                     </div>
                     <div class="mb-3">
                         <label for="password" class="form-label">{{ t('auth.password') }}</label>
-                        <input v-model="password" type="password" class="form-control register-input" id="password">
+                        <input v-model="password" type="password" class="form-control register-input" id="password" autocomplete="new-password">
                     </div>
                     <div class="mb-3">
                         <label for="confirmedPassword" class="form-label">{{ t('auth.confirmPassword') }}</label>
-                        <input v-model="confirmedPassword" type="password" class="form-control register-input" id="confirmedPassword">
+                        <input v-model="confirmedPassword" type="password" class="form-control register-input" id="confirmedPassword" autocomplete="new-password">
                     </div>
-                    <div class="warning-message">{{ error_message }}</div>
-                    <button v-on:click.prevent="register" class="btn btn-primary register-button" :disabled="username === '' || password === '' || confirmedPassword === ''">{{ t('auth.registerButton') }}</button>
-                    <div class="text-center inconsistent-message" v-if="password !== confirmedPassword">{{ t('changePassword.mismatch') }}</div>
+                    <div class="warning-message" role="alert">{{ error_message }}</div>
+                    <button
+                        v-on:click.prevent="register"
+                        class="btn btn-primary register-button notes-submit"
+                        :aria-busy="pending"
+                        :disabled="pending || username === '' || password === '' || confirmedPassword === ''"
+                    >
+                        {{ t('auth.registerButton') }}
+                        <span v-if="busyHint" class="notes-busy-line" aria-hidden="true"></span>
+                    </button>
+                    <div class="text-center inconsistent-message" aria-live="polite" v-if="password !== confirmedPassword">{{ t('changePassword.mismatch') }}</div>
                 </form>
             </div>
         </div>
@@ -25,6 +33,7 @@
 </template>
 
 <script>
+import { useBusyHint } from '@/utils/motion';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import $ from 'jquery';
@@ -39,11 +48,15 @@ export default {
         let password = ref('');
         let confirmedPassword = ref('');
         let error_message = ref('');
+        const pending = ref(false);
+        const busyHint = useBusyHint(pending);
 
         const register = () => {
-            if (username.value === '' || password.value === '' || confirmedPassword.value === '') return;
+            if (pending.value || username.value === '' || password.value === '' || confirmedPassword.value === '') return;
 
+            pending.value = true;
             $.ajax({
+                complete() { pending.value = false; },
                 url: `${BASE_URL}/api/user/register/`,
                 type: "POST",
                 data: {
@@ -70,7 +83,7 @@ export default {
             username,
             password,
             confirmedPassword,
-            error_message,
+            error_message, pending, busyHint,
             register,
         }
     }
@@ -102,14 +115,14 @@ export default {
 }
 
 .warning-message {
-    color: var(--danger);
+    color: var(--notes-error);
     min-height: 24px;
     margin-bottom: 10px;
     font-size: 0.92rem;
 }
 
 .inconsistent-message {
-    color: var(--danger);
+    color: var(--notes-error);
     font-size: 80%;
     margin-top: 10px;
     margin-bottom: 10px;
@@ -137,10 +150,8 @@ export default {
         inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 72%, transparent);
     backdrop-filter: blur(18px) saturate(155%);
     -webkit-backdrop-filter: blur(18px) saturate(155%);
-    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
-.register-button:hover,
 .register-button:focus-visible {
     border-color: color-mix(in srgb, var(--accent-strong) 40%, var(--border-accent));
     background: linear-gradient(
@@ -149,16 +160,29 @@ export default {
         color-mix(in srgb, var(--surface-overlay) 96%, transparent) 44%,
         color-mix(in srgb, var(--surface-accent-strong) 86%, transparent) 100%
     );
-    color: var(--accent-strong);
-    filter: saturate(1.03) brightness(1.02);
-    transform: translateY(-1px);
+    color: var(--text-accent);
     box-shadow:
         0 16px 30px color-mix(in srgb, var(--accent-soft) 72%, transparent),
         inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 80%, transparent);
 }
 
+@media (hover: hover) {
+  .register-button:hover {
+      border-color: color-mix(in srgb, var(--accent-strong) 40%, var(--border-accent));
+      background: linear-gradient(
+          135deg,
+          color-mix(in srgb, var(--surface-card-strong) 88%, transparent) 0%,
+          color-mix(in srgb, var(--surface-overlay) 96%, transparent) 44%,
+          color-mix(in srgb, var(--surface-accent-strong) 86%, transparent) 100%
+      );
+      color: var(--text-accent);
+      box-shadow:
+          0 16px 30px color-mix(in srgb, var(--accent-soft) 72%, transparent),
+          inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 80%, transparent);
+  }
+}
+
 .register-button:active {
-    transform: translateY(0);
     background: linear-gradient(
         135deg,
         color-mix(in srgb, var(--surface-card-strong) 76%, transparent) 0%,

@@ -6,24 +6,24 @@
         <div class="change-password-grid">
             <label for="curPassword" class="change-password-field">
                 <span class="change-password-field__label">{{ t('changePassword.curPassword') }}</span>
-                <input v-model="cur_password" type="password" class="form-control change-password-field__input" id="curPassword">
+                <input v-model="cur_password" type="password" class="form-control change-password-field__input" id="curPassword" autocomplete="current-password">
             </label>
 
             <label for="password" class="change-password-field">
                 <span class="change-password-field__label">{{ t('changePassword.newPassword') }}</span>
-                <input v-model="password" type="password" class="form-control change-password-field__input" id="password">
+                <input v-model="password" type="password" class="form-control change-password-field__input" id="password" autocomplete="new-password">
             </label>
 
             <label for="confirmedPassword" class="change-password-field">
                 <span class="change-password-field__label">{{ t('changePassword.confirmPassword') }}</span>
-                <input v-model="confirmedPassword" type="password" class="form-control change-password-field__input" id="confirmedPassword">
-                <span v-if="show_mismatch" class="change-password-field__feedback">
+                <input v-model="confirmedPassword" type="password" class="form-control change-password-field__input" id="confirmedPassword" autocomplete="new-password">
+                <span v-if="show_mismatch" class="change-password-field__feedback" aria-live="polite">
                     {{ t('changePassword.mismatch') }}
                 </span>
             </label>
         </div>
 
-        <div v-if="error_message" class="account-panel__error">
+        <div v-if="error_message" class="account-panel__error" role="alert">
             {{ error_message }}
         </div>
 
@@ -103,7 +103,7 @@ export default {
 }
 
 .account-panel__error {
-    color: var(--danger);
+    color: var(--notes-error);
     line-height: 1.6;
 }
 
@@ -136,7 +136,7 @@ export default {
 }
 
 .change-password-field__feedback {
-    color: var(--danger);
+    color: var(--notes-error);
     font-size: 0.86rem;
     line-height: 1.5;
 }

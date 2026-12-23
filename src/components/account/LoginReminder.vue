@@ -93,7 +93,6 @@ export default {
         0 1px 2px var(--reminder-ink-soft),
         inset 0 1px 0 var(--reminder-bevel),
         inset 0 -1px 1px var(--reminder-glass-edge);
-    transition: color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 /* 深色下纸面本身很暗，30% 的浅玻璃几乎看不见，所以把玻璃做得更实、高光更利，
@@ -107,21 +106,24 @@ export default {
     --reminder-bevel: color-mix(in srgb, white 62%, transparent);
 }
 
-.login-reminder-button:hover {
-    --reminder-glass-fill: 42%;
-    --reminder-sheen-top: 58%;
-    --reminder-sheen-mid: 16%;
+@media (hover: hover) {
+  .login-reminder-button:hover {
+      --reminder-glass-fill: 42%;
+      --reminder-sheen-top: 58%;
+      --reminder-sheen-mid: 16%;
 
-    transform: translateY(-1px);
-    box-shadow:
-        0 8px 16px color-mix(in srgb, var(--accent) 34%, transparent),
-        0 2px 3px var(--reminder-ink-soft),
-        inset 0 1px 0 var(--reminder-bevel),
-        inset 0 -1px 1px var(--reminder-glass-edge);
+      box-shadow:
+          0 8px 16px color-mix(in srgb, var(--accent) 34%, transparent),
+          0 2px 3px var(--reminder-ink-soft),
+          inset 0 1px 0 var(--reminder-bevel),
+          inset 0 -1px 1px var(--reminder-glass-edge);
+  }
 }
 
-:root[data-theme-mode='dark'] .login-reminder-button:hover {
-    --reminder-glass-fill: 82%;
+@media (hover: hover) {
+  :root[data-theme-mode='dark'] .login-reminder-button:hover {
+      --reminder-glass-fill: 82%;
+  }
 }
 
 .login-reminder-button:focus-visible {
@@ -140,7 +142,6 @@ export default {
     --reminder-sheen-top: 0%;
     --reminder-sheen-mid: 16%;
 
-    transform: translateY(1px);
     box-shadow:
         0 1px 2px color-mix(in srgb, var(--accent) 20%, transparent),
         inset 0 2px 4px var(--reminder-ink-strong),

@@ -27,6 +27,7 @@
     },
   },
   nav: {
+    primary: 'Primary navigation',
     title: 'Notes Space',
     disk: 'Disk',
     read: 'Read',
@@ -103,6 +104,7 @@
     confirmSecond: 'Confirm deletion',
   },
   fileDisk: {
+    path: 'Current path',
     root: 'root',
     uploadDialogCreateTitle: 'Create',
     uploadDialogUploadTitle: 'Upload',
@@ -141,7 +143,7 @@
     invalidDirectoryName: 'This name is not allowed.',
     deleted: 'Deleted',
     renamed: 'Renamed',
-    directoryLoading: 'Loading...',
+    directoryLoading: 'Loading…',
     directoryLoadFailed: 'Failed to load. Please refresh and try again.',
     directoryEmpty: 'There is nothing here.',
     emptyDirectoryUploadAction: 'Click here to upload files',
@@ -171,9 +173,12 @@
     downloadStarted: 'Download has started.',
   },
   reading: {
+    hideNav: 'Hide navigation',
+    showNav: 'Show navigation',
+    refresh: 'Refresh preview',
     emptyState: 'Select a file to start reading',
     fileTip: 'PDF, Office, and Markdown only.',
-    loadingPreview: 'Preparing preview...',
+    loadingPreview: 'Preparing preview…',
     imageBox: 'Image Box',
     enterFullscreen: 'Enter fullscreen',
     exitFullscreen: 'Exit fullscreen',

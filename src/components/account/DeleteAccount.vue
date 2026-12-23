@@ -4,7 +4,7 @@
         <div class="account-panel__description">{{ t('deleteAccount.warning') }}</div>
         <div class="account-panel__note">{{ t('deleteAccount.modalBody') }}</div>
 
-        <div class="account-panel__field">
+        <label class="account-panel__field">
             <span class="account-panel__field__label"> {{ t('deleteAccount.curPassword') }} </span>
             <input
                 v-model="cur_password"
@@ -12,9 +12,9 @@
                 class="form-control account-panel__input"
                 autocomplete="current-password"
             />
-        </div>
+        </label>
 
-        <div v-if="error_message" class="account-panel__error">
+        <div v-if="error_message" class="account-panel__error" role="alert">
             {{ error_message }}
         </div>
 
@@ -120,7 +120,7 @@ export default {
 }
 
 .account-panel__error {
-    color: var(--danger);
+    color: var(--notes-error);
     line-height: 1.6;
 }
 
@@ -156,20 +156,6 @@ export default {
 .account-panel__input {
     min-height: 48px;
     border-radius: 14px;
-}
-
-:deep(.delete-account-dialog .el-dialog) {
-    border-radius: 20px;
-    overflow: hidden;
-}
-
-:deep(.delete-account-dialog .el-dialog__header) {
-    margin-right: 0;
-    padding-bottom: 6px;
-}
-
-:deep(.delete-account-dialog .el-dialog__body) {
-    padding-top: 6px;
 }
 
 @media (max-width: 576px) {
