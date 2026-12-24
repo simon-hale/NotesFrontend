@@ -29,6 +29,7 @@
 </template>
 
 <script>
+import '@/styles/auth-form.css';
 import { useBusyHint } from '@/utils/motion';
 import { ref } from 'vue';
 import { useStore } from 'vuex';
@@ -115,27 +116,7 @@ export default {
 
 <style scoped>
 .login-shell {
-    display: flex;
-    justify-content: center;
     margin-bottom: 20px;
-}
-
-.login-panel {
-    width: min(100%, 28rem);
-}
-
-.login-form {
-    width: 100%;
-    padding: 20px 22px;
-    border: 1px solid var(--border-soft);
-    border-radius: 18px;
-    background: linear-gradient(180deg, var(--surface-card-strong) 0%, var(--surface-card-muted) 100%);
-    box-shadow: var(--shadow-soft);
-}
-
-.login-input {
-    min-height: 44px;
-    border-radius: 12px;
 }
 
 :deep(.auto-login-checkbox.el-checkbox) {
@@ -191,91 +172,9 @@ export default {
     box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.warning-message {
-    color: var(--notes-error);
-    min-height: 24px;
-    margin-bottom: 10px;
-    font-size: 0.92rem;
-}
-
-.login-button {
-    width: 100%;
-    min-height: 46px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid color-mix(in srgb, var(--accent-strong) 26%, var(--border-accent));
-    border-radius: 999px;
-    background: linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--surface-card-muted) 92%, transparent) 0%,
-        color-mix(in srgb, var(--surface-overlay) 96%, transparent) 52%,
-        color-mix(in srgb, var(--surface-accent-strong) 66%, transparent) 100%
-    );
-    color: var(--text-accent);
-    font-weight: 700;
-    letter-spacing: 0.01em;
-    box-shadow:
-        0 12px 24px color-mix(in srgb, var(--accent-soft) 65%, transparent),
-        inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 72%, transparent);
-    backdrop-filter: blur(18px) saturate(155%);
-    -webkit-backdrop-filter: blur(18px) saturate(155%);
-}
-
-.login-button:focus-visible {
-    border-color: color-mix(in srgb, var(--accent-strong) 40%, var(--border-accent));
-    background: linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--surface-card-strong) 88%, transparent) 0%,
-        color-mix(in srgb, var(--surface-overlay) 96%, transparent) 44%,
-        color-mix(in srgb, var(--surface-accent-strong) 86%, transparent) 100%
-    );
-    color: var(--text-accent);
-    box-shadow:
-        0 16px 30px color-mix(in srgb, var(--accent-soft) 72%, transparent),
-        inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 80%, transparent);
-}
-
-@media (hover: hover) {
-  .login-button:hover {
-      border-color: color-mix(in srgb, var(--accent-strong) 40%, var(--border-accent));
-      background: linear-gradient(
-          135deg,
-          color-mix(in srgb, var(--surface-card-strong) 88%, transparent) 0%,
-          color-mix(in srgb, var(--surface-overlay) 96%, transparent) 44%,
-          color-mix(in srgb, var(--surface-accent-strong) 86%, transparent) 100%
-      );
-      color: var(--text-accent);
-      box-shadow:
-          0 16px 30px color-mix(in srgb, var(--accent-soft) 72%, transparent),
-          inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 80%, transparent);
-  }
-}
-
-.login-button:active {
-    background: linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--surface-card-strong) 76%, transparent) 0%,
-        color-mix(in srgb, var(--surface-overlay) 90%, transparent) 100%
-    );
-    box-shadow:
-        0 8px 18px color-mix(in srgb, var(--accent-soft) 56%, transparent),
-        inset 0 1px 0 color-mix(in srgb, var(--surface-card-strong) 64%, transparent);
-}
-
 @media (max-width: 768px) {
     .login-shell {
         margin-bottom: 16px;
     }
-
-    .login-panel {
-        width: min(100%, 32rem);
-    }
-
-    .login-form {
-        padding: 16px;
-        border-radius: 16px;
-    }
-
 }
 </style>

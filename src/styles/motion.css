@@ -122,16 +122,6 @@ button:disabled:not(.reading-viewer *) {
     min-width: 44px;
     justify-content: center;
   }
-
-  /* Keep the hit area while giving the four reading controls more visual space. */
-  .reading-toolbar .toolbar-actions .toolbar-button {
-    border: 4px solid transparent;
-    background-clip: padding-box;
-    box-shadow: inset 0 0 0 1px var(--el-button-border-color);
-  }
-  .reading-toolbar .toolbar-actions .toolbar-button:disabled {
-    box-shadow: inset 0 0 0 1px var(--el-button-disabled-border-color);
-  }
 }
 
 /* Teleported Element Plus controls consume the same surface and text tokens. */

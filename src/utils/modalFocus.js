@@ -7,6 +7,20 @@ function focusable(panel) {
   )).filter(node => node.tabIndex >= 0 && node.getClientRects().length)
 }
 
+// A disabled or removed control can leave keyboard events on <body>.
+// Wait for normal focus changes to finish and never interrupt another control.
+function recoverFocus(panel) {
+  if (openers.has(panel) && panel.isConnected && document.activeElement === document.body) {
+    panel.focus({ preventScroll: true })
+  }
+}
+
+function onFocusOut(event) {
+  if (event.relatedTarget) return
+  const panel = event.currentTarget
+  queueMicrotask(() => recoverFocus(panel))
+}
+
 function cycle(event) {
   if (event.key !== 'Tab') return
   const panel = event.currentTarget
@@ -27,12 +41,16 @@ export default {
   },
   mounted(panel) {
     panel.addEventListener('keydown', cycle)
+    panel.addEventListener('focusout', onFocusOut)
     const target = panel.querySelector('#disk-rename-input, [aria-pressed="true"], .disk-dialog-button--ghost-danger') || panel
     target.focus({ preventScroll: true })
     document.getElementById('app').inert = true
   },
+  // Some browsers remove a focused DOM node without firing focusout.
+  updated: recoverFocus,
   beforeUnmount(panel) {
     panel.removeEventListener('keydown', cycle)
+    panel.removeEventListener('focusout', onFocusOut)
     document.getElementById('app').inert = false
     const opener = openers.get(panel)
     if (opener?.isConnected) opener.focus({ preventScroll: true })

@@ -284,13 +284,11 @@ export default {
 }
 
 .nav-pill--active:focus-visible {
-  border-color: var(--border-accent);
-  background: var(--surface-accent-strong);
-  color: var(--text-accent);
   box-shadow: var(--shadow-accent);
 }
 
 .navbar-account-group {
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   justify-self: end;
@@ -332,6 +330,7 @@ export default {
 }
 
 .navbar-theme-toggle {
+  flex-shrink: 0;
   gap: 8px;
   padding: 4px 10px 4px 4px;
 }
@@ -357,8 +356,8 @@ export default {
 }
 
 .navbar-account {
+  overflow: hidden;
   gap: 8px;
-  min-width: 0;
   max-width: 180px;
   padding: 4px 6px 4px 4px;
 }
@@ -541,11 +540,6 @@ export default {
     max-width: 114px;
   }
 }
-
-/* Keep the centre links readable alongside long account names. */
-.navbar-account-group { max-width: 100%; }
-.navbar-theme-toggle { flex-shrink: 0; }
-.navbar-account { overflow: hidden; }
 
 @media (max-width: 359px) {
   .navbar-frame { padding-inline: 5px; gap: 3px; }

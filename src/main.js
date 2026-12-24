@@ -7,8 +7,6 @@ import "bootstrap/dist/css/bootstrap.min.css";
 // import "bootstrap/dist/js/bootstrap";
 // import ElementPlus from 'element-plus'
 import {
-  ElBreadcrumb,
-  ElBreadcrumbItem,
   ElButton,
   ElCheckbox,
   ElDialog,
@@ -40,8 +38,6 @@ app.use(store)
 app.use(router)
 app.use(i18n)
 
-app.component(ElBreadcrumb.name, ElBreadcrumb)
-app.component(ElBreadcrumbItem.name, ElBreadcrumbItem)
 app.component(ElButton.name, ElButton)
 app.component(ElCheckbox.name, ElCheckbox)
 app.component(ElDialog.name, ElDialog)

@@ -1421,7 +1421,9 @@ div.content-field.login-reminder-field {
   background: var(--reading-markdown-bg);
 }
 
-.reading-loading-state {
+.reading-loading-state,
+.preview-error-state,
+.empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1435,17 +1437,6 @@ div.content-field.login-reminder-field {
 .reading-loading-state__text {
   font-size: 0.92rem;
   color: var(--text-secondary);
-}
-
-.preview-error-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 40px 24px;
-  text-align: center;
-  background: var(--reading-empty-bg);
 }
 
 .preview-error-state__icon {
@@ -1475,17 +1466,6 @@ div.content-field.login-reminder-field {
   color: var(--notes-error);
   font-size: 0.92rem;
   line-height: 1.5;
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 40px 24px;
-  text-align: center;
-  background: var(--reading-empty-bg);
 }
 
 .empty-icon {
@@ -1594,9 +1574,14 @@ div.content-field.login-reminder-field {
 
   .toolbar-actions { gap: 0; }
 
-  /* The shared touch rules keep each button 44px wide and high. */
+  /* A 32px face inside the shared 44px touch target. */
   .reading-toolbar .toolbar-actions .toolbar-button {
-    border-width: 6px;
+    border: 6px solid transparent;
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--el-button-border-color);
+  }
+  .reading-toolbar .toolbar-actions .toolbar-button:disabled {
+    box-shadow: inset 0 0 0 1px var(--el-button-disabled-border-color);
   }
 }
 

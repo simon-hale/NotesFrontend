@@ -915,7 +915,7 @@ export default {
 }
 
 @media (hover: hover) {
-  .setting-chip--inactive:hover {
+  .setting-chip:hover {
       border-color: var(--border-accent);
       background: var(--surface-soft-hover);
       color: var(--text-accent);
@@ -926,14 +926,6 @@ export default {
     border-color: var(--border-accent);
     background: var(--surface-soft-hover);
     color: var(--text-accent);
-}
-
-@media (hover: hover) {
-  .setting-chip--active:hover {
-      border-color: var(--border-accent);
-      background: var(--surface-soft-hover);
-      color: var(--text-accent);
-  }
 }
 
 .theme-control-block {
@@ -1187,6 +1179,8 @@ export default {
     }
 
     .account-mobile-nav__option:focus-visible {
+        outline: 2px solid var(--accent-strong);
+        outline-offset: -2px;
         background: var(--surface-soft-hover);
         color: var(--text-accent);
     }
@@ -1196,11 +1190,6 @@ export default {
           background: var(--surface-soft-hover);
           color: var(--text-accent);
       }
-    }
-
-    .account-mobile-nav__option:focus-visible {
-        outline: 2px solid var(--accent-strong);
-        outline-offset: -2px;
     }
 
     .account-mobile-nav__option--active {

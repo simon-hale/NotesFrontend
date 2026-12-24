@@ -263,63 +263,21 @@
             <template v-else>
               <div class="table-header entry-row entry-row--header">
                 <button
+                  v-for="column in desktop_sort_columns"
+                  :key="column.key"
                   type="button"
-                  class="entry-sort-button entry-sort-button--name"
-                  :class="{ 'is-active': isSortActive(sort_keys.NAME) }"
-                  :aria-label="getSortButtonTitle(sort_keys.NAME, t('common.name'))"
-                  :title="getSortButtonTitle(sort_keys.NAME, t('common.name'))"
-                  @click="toggleSort(sort_keys.NAME)"
+                  class="entry-sort-button"
+                  :class="[column.modifier, { 'is-active': !!column.direction }]"
+                  :aria-label="column.title"
+                  :title="column.title"
+                  @click="toggleSort(column.key)"
                 >
-                  <span class="entry-sort-button__label">{{ t('common.name') }}</span>
-                  <span class="entry-sort-button__indicator" :class="`is-${getSortDirection(sort_keys.NAME) || 'none'}`" aria-hidden="true">
-                    <svg v-if="getSortDirection(sort_keys.NAME) === sort_directions.ASC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                  <span class="entry-sort-button__label">{{ column.label }}</span>
+                  <span class="entry-sort-button__indicator" :class="`is-${column.direction || 'none'}`" aria-hidden="true">
+                    <svg v-if="column.direction === sort_directions.ASC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
                       <path fill-rule="evenodd" d="M8 12a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V11.5A.5.5 0 0 1 8 12"/>
                     </svg>
-                    <svg v-else-if="getSortDirection(sort_keys.NAME) === sort_directions.DESC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                      <path fill-rule="evenodd" d="M8 4a.5.5 0 0 1 .5.5v6.793l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V4.5A.5.5 0 0 1 8 4"/>
-                    </svg>
-                    <svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                      <path fill-rule="evenodd" d="M8 2.5a.5.5 0 0 1 .5.5v8.293l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V3a.5.5 0 0 1 .5-.5"/>
-                      <path fill-rule="evenodd" d="M8 13.5a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V13a.5.5 0 0 1-.5.5"/>
-                    </svg>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  class="entry-sort-button entry-sort-button--meta"
-                  :class="{ 'is-active': isSortActive(sort_keys.CREATED) }"
-                  :aria-label="getSortButtonTitle(sort_keys.CREATED, t('fileDisk.creationTime'))"
-                  :title="getSortButtonTitle(sort_keys.CREATED, t('fileDisk.creationTime'))"
-                  @click="toggleSort(sort_keys.CREATED)"
-                >
-                  <span class="entry-sort-button__label">{{ t('fileDisk.creationTime') }}</span>
-                  <span class="entry-sort-button__indicator" :class="`is-${getSortDirection(sort_keys.CREATED) || 'none'}`" aria-hidden="true">
-                    <svg v-if="getSortDirection(sort_keys.CREATED) === sort_directions.ASC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                      <path fill-rule="evenodd" d="M8 12a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V11.5A.5.5 0 0 1 8 12"/>
-                    </svg>
-                    <svg v-else-if="getSortDirection(sort_keys.CREATED) === sort_directions.DESC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                      <path fill-rule="evenodd" d="M8 4a.5.5 0 0 1 .5.5v6.793l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V4.5A.5.5 0 0 1 8 4"/>
-                    </svg>
-                    <svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                      <path fill-rule="evenodd" d="M8 2.5a.5.5 0 0 1 .5.5v8.293l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V3a.5.5 0 0 1 .5-.5"/>
-                      <path fill-rule="evenodd" d="M8 13.5a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V13a.5.5 0 0 1-.5.5"/>
-                    </svg>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  class="entry-sort-button entry-sort-button--meta"
-                  :class="{ 'is-active': isSortActive(sort_keys.UPDATED) }"
-                  :aria-label="getSortButtonTitle(sort_keys.UPDATED, t('fileDisk.lastModified'))"
-                  :title="getSortButtonTitle(sort_keys.UPDATED, t('fileDisk.lastModified'))"
-                  @click="toggleSort(sort_keys.UPDATED)"
-                >
-                  <span class="entry-sort-button__label">{{ t('fileDisk.lastModified') }}</span>
-                  <span class="entry-sort-button__indicator" :class="`is-${getSortDirection(sort_keys.UPDATED) || 'none'}`" aria-hidden="true">
-                    <svg v-if="getSortDirection(sort_keys.UPDATED) === sort_directions.ASC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
-                      <path fill-rule="evenodd" d="M8 12a.5.5 0 0 1-.5-.5V4.707L5.354 6.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 4.707V11.5A.5.5 0 0 1 8 12"/>
-                    </svg>
-                    <svg v-else-if="getSortDirection(sort_keys.UPDATED) === sort_directions.DESC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                    <svg v-else-if="column.direction === sort_directions.DESC" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
                       <path fill-rule="evenodd" d="M8 4a.5.5 0 0 1 .5.5v6.793l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 11.293V4.5A.5.5 0 0 1 8 4"/>
                     </svg>
                     <svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
@@ -1358,19 +1316,13 @@ export default {
       applyCurrentSort();
     }
 
-    const isSortActive = (key) => file_sort_key.value === key;
     const is_default_sort = computed(() => (
       directory_sort_direction.value === SORT_DIRECTIONS.ASC &&
       file_sort_key.value === SORT_KEYS.NAME &&
       file_sort_direction.value === SORT_DIRECTIONS.ASC
     ));
 
-    const getSortDirection = (key) => {
-      if (key === SORT_KEYS.NAME) {
-        return file_sort_key.value === SORT_KEYS.NAME ? file_sort_direction.value : null;
-      }
-      return file_sort_key.value === key ? file_sort_direction.value : null;
-    }
+    const getSortDirection = (key) => file_sort_key.value === key ? file_sort_direction.value : null;
 
     const getSortDirectionLabel = (direction) => (
       direction === SORT_DIRECTIONS.DESC
@@ -1378,16 +1330,17 @@ export default {
         : t('fileDisk.sortAscending')
     )
 
-    const getSortButtonTitle = (key, label) => {
-      const direction = getSortDirection(key);
-      if (!direction) {
-        return t('fileDisk.sortByColumn', { label });
-      }
-      return t('fileDisk.sortByColumnWithDirection', {
-        label,
-        direction: getSortDirectionLabel(direction),
-      });
-    }
+    const desktop_sort_columns = computed(() => [
+      { key: SORT_KEYS.NAME, label: t('common.name'), modifier: 'entry-sort-button--name' },
+      { key: SORT_KEYS.CREATED, label: t('fileDisk.creationTime'), modifier: 'entry-sort-button--meta' },
+      { key: SORT_KEYS.UPDATED, label: t('fileDisk.lastModified'), modifier: 'entry-sort-button--meta' },
+    ].map(column => {
+      const direction = getSortDirection(column.key);
+      const title = direction
+        ? t('fileDisk.sortByColumnWithDirection', { label: column.label, direction: getSortDirectionLabel(direction) })
+        : t('fileDisk.sortByColumn', { label: column.label });
+      return { ...column, direction, title };
+    }));
 
     const mobile_sort_options = computed(() => ([
       {
@@ -1453,18 +1406,10 @@ export default {
     }
 
     const toggleSort = (key) => {
-      if (key === SORT_KEYS.NAME) {
-        const next_direction = file_sort_key.value === SORT_KEYS.NAME && file_sort_direction.value === SORT_DIRECTIONS.ASC
-          ? SORT_DIRECTIONS.DESC
-          : SORT_DIRECTIONS.ASC;
-        setSortState(SORT_KEYS.NAME, next_direction);
-        return;
-      }
-
-      const next_direction = file_sort_key.value === key && file_sort_direction.value === SORT_DIRECTIONS.ASC
+      const nextDirection = getSortDirection(key) === SORT_DIRECTIONS.ASC
         ? SORT_DIRECTIONS.DESC
         : SORT_DIRECTIONS.ASC;
-      setSortState(key, next_direction);
+      setSortState(key, nextDirection);
     }
 
     const showHttpError = (resp) => {
@@ -1637,10 +1582,8 @@ export default {
       rename_validation_message.value = '';
       rename_dialog_visible.value = true;
 
-      nextTick(() => {
-        rename_input_ref.value?.focus?.();
-        rename_input_ref.value?.select?.();
-      });
+      // The focus directive already focuses this input on mount.
+      nextTick(() => rename_input_ref.value?.select?.());
     }
 
     const closeRenameDialog = () => {
@@ -2692,16 +2635,13 @@ export default {
       paths,
       directories,
       files,
-      sort_keys: SORT_KEYS,
+      desktop_sort_columns,
       sort_directions: SORT_DIRECTIONS,
       mobile_sort_visible,
       mobile_sort_options,
       mobile_current_sort_label,
       mobile_sort_trigger_label,
       is_default_sort,
-      isSortActive,
-      getSortDirection,
-      getSortButtonTitle,
       isMobileSortOptionActive,
       openMobileSortSheet,
       applyMobileSortOption,
@@ -3933,6 +3873,7 @@ div.content-field.login-reminder-field {
 }
 
 :deep(.upload-progress .el-progress__text) {
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
   font-weight: 700;
 }
@@ -3974,13 +3915,13 @@ div.content-field.login-reminder-field {
   }
 
   .upload-actions > .disk-dialog-button {
-    min-width: 5.5rem;
     margin: 0;
     padding: 0 1rem;
     font-size: .8125rem;
     line-height: 1.25;
     box-shadow: inset 0 0 0 1px var(--border-strong);
   }
+  /* Keep the hit area transparent through hover and disabled background changes. */
   .upload-dialog__shell .upload-actions > .disk-dialog-button:is(:enabled, :disabled) {
     border: 4px solid transparent;
     background-clip: padding-box;
@@ -3989,7 +3930,6 @@ div.content-field.login-reminder-field {
     box-shadow: inset 0 0 0 1px var(--border-accent);
   }
   .upload-actions > .notes-submit {
-    min-width: 7rem;
     padding-inline: 28px;
   }
   .upload-actions > .disk-dialog-button:disabled {
@@ -4131,7 +4071,6 @@ div.content-field.login-reminder-field {
   .disk-toolbar { gap: 4px; }
   .breadcrumb-wrapper { flex: 1 1 0; gap: 2px; }
   .breadcrumb-item-text { font-size: .88rem; padding-inline: 4px; }
-  .entry-row { padding: 6px 10px; }
 
   .entry-name__text {
     font-size: 0.9rem;
@@ -4348,7 +4287,6 @@ div.content-field.login-reminder-field {
   transition: none;
 }
 
-:deep(.upload-progress .el-progress__text) { font-variant-numeric: tabular-nums; }
 :deep(.upload-demo--simple .el-upload-dragger.is-dragover) {
   border-color: var(--accent-strong);
   background: var(--surface-accent);
@@ -4570,12 +4508,14 @@ body.disk-modal-open {
 .disk-modal-pop-enter-active { transition: opacity var(--dur-panel) var(--ease-out); }
 .disk-modal-pop-leave-active { transition: opacity var(--dur-close) var(--ease-in); }
 .disk-modal-pop-enter-active .disk-modal__panel { transition: transform var(--dur-panel) var(--ease-out); }
-.disk-modal-pop-leave-active .disk-modal__panel { transition: transform var(--dur-close) var(--ease-in); }
+.disk-modal-pop-leave-active .disk-modal__panel {
+  transition: transform var(--dur-close) var(--ease-in);
+  pointer-events: none;
+}
 .disk-modal-pop-enter-from,
 .disk-modal-pop-leave-to { opacity: var(--start-opacity); }
 .disk-modal-pop-enter-from .disk-modal__panel,
 .disk-modal-pop-leave-to .disk-modal__panel { transform: var(--panel-from); }
-.disk-modal-pop-leave-active .disk-modal__panel { pointer-events: none; }
 
 @media (max-width: 640px) {
   .disk-action-dialog--rename,
