@@ -81,64 +81,17 @@ const readCookie = (name) => {
   return ''
 }
 
-const resolveRequestOrigin = (url) => {
-  if (typeof url !== 'string' || url === '') return null
-
-  const origin = typeof window !== 'undefined' && window.location ? window.location.origin : undefined
-
-  try {
-    return new URL(url, origin).origin
-  } catch (error) {
-    return null
-  }
-}
-
-const stripQueryAndHash = (url) => url.split('#')[0].split('?')[0]
-
-// Backend origin/path derived from BASE_URL. A relative BASE_URL is resolved
-// against the current origin, so absolute request URLs pointing at the same
-// origin are recognised as backend requests as well.
-const BACKEND = (() => {
-  if (typeof BASE_URL !== 'string' || BASE_URL.trim() === '') return { origin: null, path: '' }
-
-  const origin = typeof window !== 'undefined' && window.location ? window.location.origin : undefined
-  let resolved
-
-  try {
-    resolved = new URL(BASE_URL, origin)
-  } catch (error) {
-    const relativePath = stripQueryAndHash(BASE_URL.trim())
-    if (!relativePath.startsWith('/')) return { origin: null, path: '' }
-
-    return { origin: null, path: relativePath.replace(/\/+$/, '') }
-  }
-
-  return {
-    origin: resolved.origin,
-    path: stripQueryAndHash(resolved.pathname).replace(/\/+$/, ''),
-  }
-})()
-
+// Resolve an empty BASE_URL against this page. Fail closed on malformed or unrelated URLs.
 const isBackendRequest = (url) => {
-  if (typeof url !== 'string' || url === '') return false
-
-  if (BACKEND.origin !== null) {
-    const origin = resolveRequestOrigin(url)
-    if (origin === null || origin !== BACKEND.origin) return false
-  }
-
-  if (BACKEND.path === '') return true
-
-  const base = typeof window !== 'undefined' && window.location ? window.location.origin : undefined
-  let pathname = stripQueryAndHash(url)
-
+  if (typeof window === 'undefined' || typeof url !== 'string' || typeof BASE_URL !== 'string') return false
   try {
-    pathname = new URL(url, base).pathname
-  } catch (error) {
-    if (!pathname.startsWith('/')) return false
+    const backend = new URL(BASE_URL || '/', window.location.href)
+    const request = new URL(url, window.location.href)
+    const prefix = backend.pathname.replace(/\/+$/, '')
+    return request.origin === backend.origin && request.pathname.startsWith(`${prefix}/api/`)
+  } catch {
+    return false
   }
-
-  return pathname === BACKEND.path || pathname.startsWith(`${BACKEND.path}/`)
 }
 
 const isUnsafeMethod = (method) => {
@@ -150,8 +103,6 @@ const isUnsafeMethod = (method) => {
 
 const applyCsrfHeader = (xhr, settings) => {
   if (!xhr || !settings || !isUnsafeMethod(settings.type || settings.method)) return
-  if (!isBackendRequest(settings.url)) return
-
   const csrfToken = readCookie(CSRF_COOKIE_NAME)
   if (!csrfToken) return
 
@@ -160,10 +111,9 @@ const applyCsrfHeader = (xhr, settings) => {
 
 const configureHttp = () => {
   $.ajaxSetup({
-    xhrFields: {
-      withCredentials: true,
-    },
     beforeSend(xhr, settings) {
+      if (!isBackendRequest(settings.url)) return
+      settings.xhrFields = { ...settings.xhrFields, withCredentials: true }
       applyCsrfHeader(xhr, settings)
     },
   })

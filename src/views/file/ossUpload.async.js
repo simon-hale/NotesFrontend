@@ -210,6 +210,7 @@ const createOssClient = ({ credentials, scope, refreshTicket }) =>
     stsToken: credentials.stsToken,
 
     secure: true,
+    authorizationV4: true,
     // 单个OSS请求最长允许180秒。
     timeout: REQUEST_TIMEOUT_MS,
 

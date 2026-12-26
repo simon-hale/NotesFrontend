@@ -2124,6 +2124,7 @@ export default {
 
       if (
         !hasAllTicketFields(scope) ||
+        !/^stage\/[1-9]\d*\/[0-9a-f]{32}$/.test(scope.objectKey) ||
         !hasAllTicketFields(readTicketCredentials(ticket))
       ) {
         throw failCredentialScope();
@@ -2153,12 +2154,15 @@ export default {
     const requestStsTicket = ({
       target,
       isRefresh = false,
+      objectKey = "",
     }) => {
       return new Promise((resolve, reject) => {
         $.ajax({
           url: `${BASE_URL}/api/oss/sts/`,
           type: 'POST',
           data: {
+            upload_protocol: "2",
+            object_key: objectKey,
             string_of_path: target.stringOfPath,
             filename: target.filename,
             parent_id: target.parentId,
@@ -2253,6 +2257,7 @@ export default {
       const ticket = await requestStsTicket({
         target,
         isRefresh: true,
+        objectKey: scope.objectKey,
       });
 
       assertTicketScopeUnchanged(ticket, scope);
@@ -2471,6 +2476,7 @@ export default {
         percentage.value = Math.min(99, percentage.value);
 
         await insertFileInfo({
+          objectKey: scope.objectKey,
           stringOfPath: target.stringOfPath,
           parentId: target.parentId,
           filename: target.filename,
@@ -2494,6 +2500,7 @@ export default {
     };
 
     const insertFileInfo = ({
+      objectKey,
       stringOfPath,
       parentId,
       filename,
@@ -2503,6 +2510,7 @@ export default {
             url: `${BASE_URL}/api/file/insert/`,
             type: 'POST',
             data: {
+              object_key: objectKey,
               string_of_path: stringOfPath,
               filename,
               parent_id: parentId,
@@ -2613,7 +2621,7 @@ export default {
             const a = document.createElement('a');
             a.href = await getFileURL(id);
             a.download = file_name;
-            a.rel = 'noopener';
+            a.rel = 'noopener noreferrer';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
