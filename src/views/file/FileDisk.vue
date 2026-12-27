@@ -70,6 +70,13 @@
                   <path d="M12 4l0 12" />
                 </svg>
               </button>
+              <button type="button" class="icon-action" aria-haspopup="dialog"
+                :title="t('library.search')" :aria-label="t('library.search')" @click="libraryMode = 'search'">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                </svg>
+              </button>
               <!-- Mobile sort trigger -->
               <button
                 type="button"
@@ -121,6 +128,13 @@
                   <path d="M12 5l0 14" />
                   <path d="M18 11l-6 -6" />
                   <path d="M6 11l6 -6" />
+                </svg>
+              </button>
+              <button type="button" class="icon-action" aria-haspopup="dialog"
+                :title="t('library.trash')" :aria-label="t('library.trash')" @click="libraryMode = 'trash'">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3M10 11v5M14 11v5"/>
                 </svg>
               </button>
               <button
@@ -345,7 +359,8 @@
                 </div>
               </div>
 
-              <div v-for="file in files" v-bind:key="file.id" class="entry-card entry-card--file">
+              <div v-for="file in files" v-bind:key="file.id" class="entry-card entry-card--file"
+                :data-disk-file="file.id" :class="{ located: locatedId === file.id }">
                 <div class="entry-row">
                   <button
                     type="button"
@@ -383,7 +398,7 @@
                       class="icon-action icon-action--danger"
                       :title="t('fileDisk.deleteFile')"
                       :aria-label="t('fileDisk.deleteFile')"
-                      @click="openDeleteDialog('file', file.id, file.name)"
+                      @click="openDeleteDialog('file', file.id, file.name, file.revision)"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
                         <path d="M4 7h16" />
@@ -414,6 +429,10 @@
         </div>
     </div>
     <Teleport v-if="is_logined" to="body">
+      <Transition name="disk-modal-pop" @after-leave="releaseDiskModalBodyLockIfIdle">
+        <FileLibrary v-if="libraryMode" :key="libraryMode" :mode="libraryMode"
+          @close="libraryMode = ''" @located="showLocated" @refresh="refreshCurrentDirectory" />
+      </Transition>
       <Transition name="disk-modal-pop" @after-leave="handleUploadDialogAfterLeave">
         <div
           v-if="upload_dialog_visible"
@@ -727,7 +746,7 @@
                   {{ t('fileDisk.deleteTargetName') }}: {{ delete_target_name }}
                 </div>
 
-                <p class="disk-simple-card__hint disk-simple-card__hint--danger">{{ t('fileDisk.deleteDialogWarning') }}</p>
+                <p class="disk-simple-card__hint disk-simple-card__hint--danger">{{ t(delete_dialog_type === 'file' ? 'fileDisk.deleteFilePrompt' : 'fileDisk.deleteDialogWarning') }}</p>
               </div>
             </div>
 
@@ -737,7 +756,7 @@
                   {{ t('common.cancel') }}
                 </button>
                 <button type="button" class="disk-dialog-button disk-dialog-button--danger" @click="confirmDeleteDialog">
-                  {{ t('fileDisk.confirmDelete') }}
+                  {{ t(delete_dialog_type === 'file' ? 'fileDisk.deleteFile' : 'fileDisk.confirmDelete') }}
                 </button>
               </div>
             </div>
@@ -750,6 +769,7 @@
 
 <script>
 import { useBusyHint } from '@/utils/motion';
+import FileLibrary from './FileLibrary.vue';
 import modalFocus from '@/utils/modalFocus';
 import LoginReminder from '@/components/account/LoginReminder.vue';
 import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue';
@@ -764,7 +784,7 @@ export default {
   name: "FileDisk",
   directives: { modalFocus },
   components: {
-    LoginReminder,
+    LoginReminder, FileLibrary,
   },
   setup(){
     const store = useStore();
@@ -828,8 +848,12 @@ export default {
       if (directory_view_state.value === DIRECTORY_VIEW_STATES.ERROR) return 'directory-feedback--error';
       return 'directory-feedback--empty';
     });
+    const libraryMode = ref('');
+    const locatedId = ref(null);
+    let highlightTimer;
     const has_active_disk_modal = computed(() => (
       is_logined.value && (
+        libraryMode.value !== '' ||
         upload_dialog_visible.value ||
         rename_dialog_visible.value ||
         delete_dialog_visible.value
@@ -1516,6 +1540,7 @@ export default {
             return;
           }
 
+          syncBreadcrumbs(resp);
           resolveDirectoryRequest(resp.directories, resp.files);
           onSuccess?.(resp);
         },
@@ -1712,7 +1737,9 @@ export default {
       }
     }
 
-    const openDeleteDialog = (type, id, name) => {
+    const deleteRevision = ref('');
+    const openDeleteDialog = (type, id, name, revision = '') => {
+      deleteRevision.value = revision;
       delete_dialog_type.value = type;
       delete_target_id.value = id;
       delete_target_name.value = name;
@@ -1752,7 +1779,7 @@ export default {
       if (targetType === 'directory') {
         submitDeleteDirectory(targetId);
       } else {
-        submitDeleteFile(targetId);
+        moveToTrash(targetId, deleteRevision.value);
       }
     }
 
@@ -1809,31 +1836,45 @@ export default {
      })
     }
 
-    const submitDeleteFile = (id) => {
+    const moveToTrash = (id, revision) => {
+      const owner = store.state.user.username;
       $.ajax({
-        url: `${BASE_URL}/api/file/delete/`,
-        type: "POST",
-        data: {
-          id: id,
-          language: getCurrentLanguage(),
+        url: `${BASE_URL}/api/file/trash/`,
+        type: 'POST',
+        data: { id, revision, language: getCurrentLanguage() },
+        success(resp) {
+          if (!is_logined.value || owner !== store.state.user.username) return;
+          if (resp.error_message !== 'success') {
+            ElMessage.error(resp.error_message);
+          } else {
+            if (Number(store.state.reading.file_id) === Number(id)) store.dispatch('cleanReadingInfo');
+            ElMessage.success(t('library.moved'));
+          }
+          if (mounted) refreshCurrentDirectory();
         },
-        success(resp){
-            if(resp.error_message !== 'success'){
-              ElMessage({
-                message: resp.error_message,
-                type: 'error',
-              })
-            }else{
-              refreshCurrentDirectory();
-              ElMessage({
-                message: t('fileDisk.deleted'),
-                type: 'success',
-              })
-            }
-        },
-        error: showHttpError
-     })
+        error: showHttpError,
+      });
     }
+
+    const syncBreadcrumbs = (listing) => {
+      if (listing.paths?.length) {
+        applyPathsInfo({ paths: listing.paths, path_level: listing.paths.length - 1 });
+      }
+    };
+
+    const showLocated = async (listing, id) => {
+      abortActiveDirectoryRequest();
+      syncBreadcrumbs(listing);
+      resolveDirectoryRequest(listing.directories, listing.files);
+      libraryMode.value = '';
+      locatedId.value = id;
+      clearTimeout(highlightTimer);
+      await nextTick();
+      const row = document.querySelector(`[data-disk-file="${id}"]`);
+      row?.scrollIntoView({ block: 'center', inline: 'nearest' });
+      row?.querySelector('.entry-name')?.focus({ preventScroll: true });
+      highlightTimer = setTimeout(() => { locatedId.value = null; }, 3200);
+    };
 
     const requestDirectoryById = (id, onSuccess, resetSort = false) => {
       loadDirectory({
@@ -1974,7 +2015,10 @@ export default {
         window.addEventListener('resize', handleWindowResize);
       }
     })
+    let mounted = true;
     onBeforeUnmount(() => {
+      mounted = false;
+      clearTimeout(highlightTimer);
       abortActiveDirectoryRequest();
       if (typeof window !== 'undefined') {
         window.removeEventListener('resize', handleWindowResize);
@@ -2637,6 +2681,7 @@ export default {
     }
 
     return{
+      libraryMode, locatedId, showLocated, refreshCurrentDirectory, releaseDiskModalBodyLockIfIdle,
       t,
       is_logined,
       path_level,
@@ -4102,7 +4147,13 @@ div.content-field.login-reminder-field {
   .page-actions { gap: 0; }
 }
 
-@media (max-width: 319px) {
+.entry-card.entry-card--file.located {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--surface-accent);
+}
+
+@media (max-width: 540px) {
   .disk-toolbar { flex-wrap: wrap; }
   .breadcrumb-wrapper { flex-basis: 100%; }
   .page-actions { width: 100%; justify-content: space-evenly; }
