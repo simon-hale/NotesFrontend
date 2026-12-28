@@ -4148,10 +4148,14 @@ div.content-field.login-reminder-field {
   background: var(--surface-accent);
 }
 
-@media (max-width: 540px) {
+@media (max-width: 991px) {
   .disk-toolbar { flex-wrap: wrap; }
   .breadcrumb-wrapper { flex-basis: 100%; }
-  .page-actions { width: 100%; justify-content: space-evenly; }
+  .page-actions {
+    width: 100%;
+    justify-content: safe flex-end;
+    overflow-x: auto;
+  }
 }
 
 @media (max-width: 340px) {
