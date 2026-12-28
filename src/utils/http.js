@@ -1,6 +1,7 @@
 import $ from 'jquery'
 import i18n from '@/i18n'
 import { BASE_URL } from '@/config'
+import { guardRequest } from './webSession'
 
 const COMMON_HTTP_ERROR_KEY_MAP = Object.freeze({
   400: 'common.badRequest',
@@ -113,6 +114,8 @@ const configureHttp = () => {
   $.ajaxSetup({
     beforeSend(xhr, settings) {
       if (!isBackendRequest(settings.url)) return
+      const path = new URL(settings.url, window.location.href).pathname
+      if (!guardRequest(xhr, path)) return false
       settings.xhrFields = { ...settings.xhrFields, withCredentials: true }
       applyCsrfHeader(xhr, settings)
     },

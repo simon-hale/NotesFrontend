@@ -38,6 +38,7 @@ import router from '@/router/index';
 import $ from 'jquery';
 import { BASE_URL } from "@/config"
 import { AUTH_HTTP_ERROR_KEY_MAP, getHttpErrorMessage } from '@/utils/http';
+import { bindSession } from '@/utils/webSession';
 
 export default {
     name: 'LoginView',
@@ -62,7 +63,7 @@ export default {
                     remember_me: String(autoLoginSelector.value),
                 },
                 success(resp) {
-                    if (resp.error_message === "success") {
+                    if (resp.error_message === "success" && bindSession(resp.sessionId, true)) {
                         const is_logined = true;
                         store.dispatch("login", {
                             username: resp.username || username.value,

@@ -300,6 +300,7 @@ import router from '@/router';
 import { setAppLocale } from '@/i18n';
 import { BASE_URL } from "@/config"
 import { getCurrentLanguage, getHttpErrorMessage } from '@/utils/http';
+import { endSession } from '@/utils/webSession';
 import { DARK_THEME, LIGHT_THEME, THEME_PALETTES } from '@/utils/theme';
 
 export default {
@@ -563,10 +564,9 @@ export default {
             store.dispatch("cleanReadingInfo");
         }
 
-        // Only clears the application's in-memory state.
-        // The HttpOnly authentication cookie is owned by the backend.
         const clearSession = () => {
             clearUserState();
+            endSession();
         }
 
         const logout = () => {

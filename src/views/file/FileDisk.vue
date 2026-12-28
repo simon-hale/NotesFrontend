@@ -385,7 +385,7 @@
                       class="icon-action"
                       :title="t('fileDisk.renameFile')"
                       :aria-label="t('fileDisk.renameFile')"
-                      @click="openRenameDialog('file', file.id, file.name)"
+                      @click="openRenameDialog('file', file.id, file.name, file.revision)"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
                         <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
@@ -1599,7 +1599,9 @@ export default {
       return ''
     }
 
-    const openRenameDialog = (type, id, name) => {
+    const renameRevision = ref('');
+    const openRenameDialog = (type, id, name, revision = '') => {
+      renameRevision.value = revision;
       rename_dialog_type.value = type;
       rename_target_id.value = id;
       rename_original_name.value = name;
@@ -1633,6 +1635,7 @@ export default {
     const handleRenameDialogClosed = () => {
       rename_dialog_type.value = 'directory';
       rename_target_id.value = null;
+      renameRevision.value = '';
       rename_original_name.value = '';
       rename_draft.value = '';
       rename_validation_message.value = '';
@@ -1672,7 +1675,7 @@ export default {
     })
     }
 
-    const requestModifyFileName = (id, value) => {
+    const requestModifyFileName = (id, value, revision) => {
       $.ajax({
         url: `${BASE_URL}/api/file/modify/name/`,
         type: "POST",
@@ -1680,32 +1683,23 @@ export default {
           parentId: paths.value[path_level.value].id,
           fileId: id,
           filenameNew: value,
+          revision,
           language: getCurrentLanguage(),
         },
-        success(resp){
-            if(resp.error_message === 'success'){
-              ElMessage({
-                message: t('fileDisk.renamed'),
-                type: 'success',
-              })
-              refreshCurrentDirectory();
-              store.commit("setReadingFileName", value);
-            }else if(resp.error_message === 'success_oss_error'){
-              ElMessage({
-                message: resp.warning_message,
-                type: 'warning',
-              })
-              refreshCurrentDirectory();
-              store.commit("setReadingFileName", value);
-            }else{
-              ElMessage({
-                message: resp.error_message,
-                type: 'error',
-              })
+        success(resp) {
+          if (resp.error_message === 'success' || resp.error_message === 'success_oss_error') {
+            if (Number(store.state.reading.file_id) === Number(id)) {
+              store.commit('setReadingFileName', value.trim());
             }
+            if (resp.error_message === 'success') ElMessage.success(t('fileDisk.renamed'));
+            else ElMessage.warning(resp.warning_message);
+          } else {
+            ElMessage.error(resp.error_message);
+          }
+          if (mounted) refreshCurrentDirectory();
         },
-        error: showHttpError
-    })
+        error: showHttpError,
+      });
     }
 
     // Opening the dialog with Enter also moves focus into this field.
@@ -1728,12 +1722,13 @@ export default {
 
       const targetType = rename_dialog_type.value;
       const targetId = rename_target_id.value;
+      const revision = renameRevision.value;
       closeRenameDialog();
 
       if (targetType === 'directory') {
         requestModifyDirectoryName(targetId, value);
       } else {
-        requestModifyFileName(targetId, value);
+        requestModifyFileName(targetId, value, revision);
       }
     }
 

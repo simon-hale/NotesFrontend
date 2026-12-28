@@ -31,6 +31,7 @@ import { useI18n } from 'vue-i18n';
 import { BASE_URL } from "@/config";
 import $ from 'jquery';
 import { COMMON_HTTP_ERROR_KEY_MAP, getHttpErrorMessage } from '@/utils/http';
+import { bindSession } from '@/utils/webSession';
 
 export default {
   name: "App",
@@ -101,7 +102,7 @@ export default {
         type: "POST",
         complete: sessionReady,
         success(resp) {
-          if (resp.error_message === "success") {
+          if (resp.error_message === "success" && bindSession(resp.sessionId)) {
             const is_logined = true;
             store.dispatch("login", {
               username: resp.username,
