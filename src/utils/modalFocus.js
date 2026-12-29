@@ -1,4 +1,4 @@
-// Only for the three custom disk dialogs. Element Plus manages its own traps.
+// For custom disk dialogs. Element Plus manages its own traps.
 const openers = new WeakMap()
 
 function focusable(panel) {

@@ -19,14 +19,20 @@
         <input ref="field" v-model="query" type="search" maxlength="100" autocomplete="off"
           :placeholder="t('library.placeholder')" :aria-label="t('library.placeholder')" :readonly="busy">
       </div>
+      <div v-if="!searching && groups[0]?.items.length" class="actions">
+        <button :disabled="busy" @click="askAll(false)">{{ t('library.restoreAll') }}</button>
+        <button class="purge" :disabled="busy" @click="askAll(true)">{{ t('library.deleteAll') }}</button>
+      </div>
+      <p v-if="busy" role="status">{{ t('library.working') }}</p>
       <p v-if="notice" class="notice" role="alert">{{ notice }}</p>
       <p v-if="searching && !query.trim()" class="hint">{{ t('library.hint') }}</p>
       <div v-else ref="results" class="results" :class="{ split: searching }">
         <section v-for="group in groups" :key="group.scope" class="group" :aria-busy="group.loading">
           <h3 v-if="searching">{{ t('library.' + group.scope) }}</h3>
-          <article v-for="item in group.items" :key="item.id">
-            <component :is="group.scope === 'active' ? 'button' : 'div'" class="info"
-              :disabled="busy" @click="group.scope === 'active' && locate(item)">
+          <article v-for="item in group.items" :key="itemKey(item)">
+            <component :is="group.scope === 'disk' ? 'button' : 'div'" class="info"
+              :disabled="busy" @click="group.scope === 'disk' && locate(item)">
+              <span v-if="item.directory" class="folder">{{ t('library.folder') }}</span>
               <strong dir="auto">{{ item.name }}</strong>
               <span v-if="item.fuzzy" class="fuzzy">{{ t('library.fuzzy') }}</span>
               <small>{{ item.originalPath ? t('library.original') + ' ' : '' }}{{ item.originalPath || item.path }}</small>
@@ -34,7 +40,7 @@
               <small v-if="item.deletedAt">{{ item.deletedAt }}</small>
             </component>
             <div class="actions">
-              <button v-if="group.scope === 'active'" :disabled="busy" @click="locate(item)">{{ t('library.locate') }}</button>
+              <button v-if="group.scope === 'disk'" :disabled="busy" @click="locate(item)">{{ t('library.locate') }}</button>
               <template v-else>
                 <button :disabled="busy" @click="restore(item)">{{ t('library.restore') }}</button>
                 <button v-if="!searching" class="purge" :disabled="busy" @click="ask(item)">{{ t('library.purge') }}</button>
@@ -42,7 +48,7 @@
             </div>
           </article>
           <div class="status" role="status">
-            <template v-if="group.loading">{{ t('library.loading') }}</template>
+            <template v-if="group.loading || group.waiting">{{ t('library.loading') }}</template>
             <template v-else-if="group.error">
               {{ group.error }} <button :disabled="busy" @click="load(group)">{{ t('library.retry') }}</button>
             </template>
@@ -51,15 +57,18 @@
           </div>
         </section>
       </div>
-      <dialog ref="confirm" class="confirm-purge" :aria-label="t('library.purge')" @keydown.stop @close="target = null">
-        <h2>{{ t('library.purge') }}</h2>
-        <p dir="auto">{{ target?.name }}</p>
-        <small>{{ t('library.original') }} {{ target?.originalPath }}</small>
-        <small>{{ target?.deletedAt }}</small>
-        <p>{{ t('library.warning') }}</p>
+      <dialog ref="confirm" class="confirm-purge" :aria-label="confirmLabel" @keydown.stop @close="target = null">
+        <h2>{{ confirmLabel }}</h2>
+        <p v-if="target?.snapshot">{{ t(target.purge ? 'library.deleteAllPrompt' : 'library.restoreAllPrompt', { count: target.count }) }}</p>
+        <template v-else>
+          <p dir="auto">{{ target?.name }}</p>
+          <small>{{ t('library.original') }} {{ target?.originalPath }}</small>
+          <small>{{ target?.deletedAt }}</small>
+          <p>{{ t('library.warning') }}</p>
+        </template>
         <div class="actions">
           <button autofocus @click="confirm.close()">{{ t('common.cancel') }}</button>
-          <button class="purge" @click="purge">{{ t('library.purge') }}</button>
+          <button :class="{ purge: target?.purge }" @click="confirmAction">{{ confirmLabel }}</button>
         </div>
       </dialog>
     </section>
@@ -88,6 +97,8 @@ const busy = ref(false);
 const notice = ref('');
 const confirm = ref(null);
 const target = ref(null);
+const confirmLabel = computed(() => t(!target.value?.snapshot ? 'library.purge'
+  : target.value.purge ? 'library.deleteAll' : 'library.restoreAll'));
 const results = ref(null);
 const requests = new Set();
 let timer;
@@ -111,8 +122,13 @@ function message(error) {
   return error instanceof Error ? error.message : getHttpErrorMessage(t, error?.status);
 }
 
+function itemKey(item) {
+  return (item.directory ? 'directory-' : 'file-') + item.id;
+}
+
 async function load(group) {
   if (group.loading || disposed) return;
+  group.waiting = false;
   group.loading = true;
   group.error = '';
   const xhr = post('file/search', { scope: group.scope, q: query.value.trim(), cursor: group.next });
@@ -120,8 +136,8 @@ async function load(group) {
   try {
     const page = check(await xhr);
     // A superseded request can only touch its own detached group.
-    const seen = new Set(group.items.map(item => item.id));
-    group.items.push(...page.items.filter(item => !seen.has(item.id)));
+    const seen = new Set(group.items.map(itemKey));
+    group.items.push(...page.items.filter(item => !seen.has(itemKey(item))));
     group.next = page.next;
   } catch (error) {
     group.error = message(error);
@@ -137,8 +153,8 @@ function reset() {
   groups.value = [];
   if (searching && !query.value.trim()) return;
   results.value?.querySelectorAll('.group').forEach(element => { element.scrollTop = 0; });
-  groups.value = (searching ? ['active', 'trash'] : ['trash']).map(scope =>
-    ({ scope, items: [], next: '', loading: false, error: '' }));
+  groups.value = (searching ? ['disk', 'trash'] : ['trash']).map(scope =>
+    ({ scope, items: [], waiting: true, next: '', loading: false, error: '' }));
   if (results.value) results.value.scrollTop = 0;
   timer = setTimeout(() => groups.value.forEach(load), searching ? 260 : 0);
 }
@@ -167,13 +183,14 @@ async function run(action) {
   }
 }
 
-// Get canonical breadcrumbs and verify the file in the same listing before changing the disk.
+// Verify the target and its breadcrumbs in one listing before changing the disk.
 async function openParent(item) {
   const listing = check(await post('directory/id', { parent_id: item.parentId }));
-  if (!listing.paths?.length || !listing.files.some(file => file.id === item.id)) {
+  const rows = item.directory ? listing.directories : listing.files;
+  if (listing.paths?.at(-1)?.id !== item.parentId || !rows?.some(row => row.id === item.id)) {
     throw new Error(t('library.changed'));
   }
-  if (!disposed) emit('located', listing, item.id);
+  if (!disposed) emit('located', listing, itemKey(item));
 }
 
 function locate(item) {
@@ -195,15 +212,32 @@ function restore(item) {
 }
 
 function ask(item) {
-  target.value = item;
+  target.value = { purge: true, ...item };
   confirm.value.showModal();
 }
 
-function purge() {
+function askAll(purge) {
+  run(async () => {
+    const { snapshot, count } = check(await post('file/trash-summary'));
+    if (disposed) return;
+    if (!count) return reset();
+    ask({ snapshot, count, purge });
+  });
+}
+
+function confirmAction() {
   const item = target.value;
   if (!item || busy.value) return;
   confirm.value.close();
   run(async () => {
+    if (item.snapshot) {
+      check(await post(item.purge ? 'file/delete-all' : 'file/restore-all', { snapshot: item.snapshot }));
+      if (disposed) return;
+      if (!item.purge) emit('refresh');
+      ElMessage.success(t(item.purge ? 'library.purgedAll' : 'library.restoredAll', { count: item.count }));
+      reset();
+      return;
+    }
     check(await post('file/delete', { id: item.id, revision: item.revision }));
     if (disposed) return;
     const group = groups.value[0];
@@ -245,6 +279,7 @@ article { display: flex; align-items: center; gap: 10px; background: var(--surfa
 .info { flex: 1; min-width: 0; text-align: start; padding: 0; color: var(--text-primary); overflow-wrap: anywhere; font-size: .94rem; }
 button.info:hover { color: var(--text-accent); }
 small { display: block; font-weight: 400; margin-top: 4px; color: var(--text-secondary); line-height: 1.4; white-space: pre-wrap; }
+.folder { color: var(--text-accent); background: var(--surface-accent); border-radius: 6px; padding: 3px 6px; margin-inline-end: 6px; font-size: .75rem; }
 .fuzzy { font-size: .72rem; color: var(--text-accent); margin-inline-start: 6px; }
 .actions { justify-content: flex-end; flex-wrap: wrap; }
 .status:empty { display: none; }

@@ -1,0 +1,18 @@
+/* Only supply missing features. Keep the native scrollbar on touch devices. */
+@supports not (scrollbar-width: thin) {
+  @media (pointer: fine) {
+    :is(.breadcrumb-scroll, .library .results, .library .group)::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    :is(.breadcrumb-scroll, .library .results, .library .group)::-webkit-scrollbar-thumb {
+      background-color: var(--border-strong);
+      border-radius: 6px;
+    }
+  }
+}
+
+@supports not (height: 100dvh) {
+  .disk-modal .library.disk-modal__panel { max-height: 84vh; }
+  .disk-modal .library.wide { height: min(78vh, 44rem); }
+}

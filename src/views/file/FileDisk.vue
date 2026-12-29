@@ -1,7 +1,20 @@
 <template>
-    <div class="container content-field file-disk-page" v-if="is_logined">
+    <div class="container content-field file-disk-page" v-if="is_logined"
+      :class="{ selecting }" @keydown="handleSelectionKey">
         <div class="card-body disk-card-body">
-          <div class="disk-toolbar">
+          <div v-if="selecting" class="batch-toolbar">
+            <strong role="status">{{ batchStatus || t('library.selected', { count: chosen.size }) }}</strong>
+            <template v-if="!batchStatus">
+              <button :title="t('library.selectionHint')" @click="toggleAll">{{ t(chosen.size === files.length ? 'library.deselect' : 'library.selectAll') }}</button>
+              <button :disabled="!chosen.size" @click="downloadSelection">{{ t(chosen.size === 1 ? 'fileDisk.downloadFile' : 'library.zip') }}</button>
+              <button class="danger" :disabled="!chosen.size"
+                @click="openDeleteDialog('batch', null, t('library.selected', { count: chosen.size }))">
+                {{ t('fileDisk.deleteFile') }}
+              </button>
+            </template>
+            <button v-if="!moving" @click="exitSelection">{{ t('common.cancel') }}</button>
+          </div>
+          <div v-else class="disk-toolbar">
             <div class="breadcrumb-wrapper">
               <div class="breadcrumb-actions">
                 <button
@@ -71,10 +84,17 @@
                 </svg>
               </button>
               <button type="button" class="icon-action" aria-haspopup="dialog"
-                :title="t('library.search')" :aria-label="t('library.search')" @click="libraryMode = 'search'">
+                :title="t('library.search')" :aria-label="t('library.search')" :disabled="moving" @click="libraryMode = 'search'">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                </svg>
+              </button>
+              <button v-if="files.length" type="button" class="icon-action" :title="t('library.select')"
+                :aria-label="t('library.select')" :disabled="moving" @click="startSelection">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/>
                 </svg>
               </button>
               <!-- Mobile sort trigger -->
@@ -131,7 +151,7 @@
                 </svg>
               </button>
               <button type="button" class="icon-action" aria-haspopup="dialog"
-                :title="t('library.trash')" :aria-label="t('library.trash')" @click="libraryMode = 'trash'">
+                :title="t('library.trash')" :aria-label="t('library.trash')" :disabled="moving" @click="libraryMode = 'trash'">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3M10 11v5M14 11v5"/>
@@ -300,16 +320,17 @@
                     </svg>
                   </span>
                 </button>
-                <div class="entry-actions entry-actions--header">{{ t('common.actions') }}</div>
+                <div v-if="!selecting" class="entry-actions entry-actions--header">{{ t('common.actions') }}</div>
               </div>
 
-              <div v-for="directory in directories" v-bind:key="directory.id" class="entry-card entry-card--directory">
+              <div v-for="directory in directories" :key="'directory-' + directory.id" class="entry-card entry-card--directory"
+                :data-disk-item="'directory-' + directory.id" :class="{ located: locatedId === 'directory-' + directory.id }">
                 <div class="entry-row">
                   <button
                     type="button"
                     class="entry-name entry-name--interactive"
                     :title="directory.name"
-                    @click="refresh(path_level, directory.id, directory.name, false)"
+                    :disabled="selecting" @click="refresh(path_level, directory.id, directory.name, false)"
                   >
                     <span class="entry-icon entry-icon--directory" aria-hidden="true">
                       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="entry-icon__svg">
@@ -326,7 +347,7 @@
                     <span class="entry-meta__label">{{ t('fileDisk.updated') }}</span>
                     <span class="entry-meta__value">--</span>
                   </div>
-                  <div class="entry-actions">
+                  <div v-if="!selecting" class="entry-actions">
                     <button
                       type="button"
                       class="icon-action"
@@ -359,15 +380,18 @@
                 </div>
               </div>
 
-              <div v-for="file in files" v-bind:key="file.id" class="entry-card entry-card--file"
-                :data-disk-file="file.id" :class="{ located: locatedId === file.id }">
+              <div v-for="file in files" :key="'file-' + file.id" class="entry-card entry-card--file"
+                :data-disk-item="'file-' + file.id" :class="{ located: selecting ? chosen.has(file.id) : locatedId === 'file-' + file.id }">
                 <div class="entry-row">
                   <button
                     type="button"
                     class="entry-name entry-name--interactive"
                     :title="file.name"
-                    @click="setReadingFileInfo(file.id, file.name, file.type)"
+                    :aria-pressed="selecting ? chosen.has(file.id) : undefined"
+                    :disabled="!!batchStatus"
+                    @click="selecting ? toggleFile(file.id, $event.shiftKey) : setReadingFileInfo(file.id, file.name, file.type)"
                   >
+                    <span v-if="selecting" class="batch-check" aria-hidden="true">{{ chosen.has(file.id) ? '✓' : '' }}</span>
                     <span class="entry-type-badge">{{ file.type ? file.type.toUpperCase() : 'FILE' }}</span>
                     <span class="entry-name__text">{{ file.name }}</span>
                   </button>
@@ -379,7 +403,7 @@
                     <span class="entry-meta__label">{{ t('fileDisk.updated') }}</span>
                     <span class="entry-meta__value" :title="file.last_modified_time">{{ file.last_modified_time }}</span>
                   </div>
-                  <div class="entry-actions">
+                  <div v-if="!selecting" class="entry-actions">
                     <button
                       type="button"
                       class="icon-action"
@@ -398,6 +422,7 @@
                       class="icon-action icon-action--danger"
                       :title="t('fileDisk.deleteFile')"
                       :aria-label="t('fileDisk.deleteFile')"
+                      :disabled="moving"
                       @click="openDeleteDialog('file', file.id, file.name, file.revision)"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
@@ -413,7 +438,7 @@
                       class="icon-action"
                       :title="t('fileDisk.downloadFile')"
                       :aria-label="t('fileDisk.downloadFile')"
-                      @click="downloadFile(file.id, file.name)"
+                      @click="downloadFile(file.id, file.name, file.revision)"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-action__svg">
                         <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
@@ -469,40 +494,32 @@
               <div class="upload-dialog__shell">
                 <div
                   class="upload-switcher"
-                  :class="{ 'is-interacting': is_selection_interacting }"
+                  role="group"
+                  :class="{ 'is-interacting': dragPosition !== null }"
                   :aria-label="t('fileDisk.uploadSwitcherLabel')"
-                  @pointerdown="handleSelectionPointerDown"
-                  @pointermove="handleSelectionPointerMove"
-                  @pointerup="handleSelectionPointerUp"
-                  @pointercancel="handleSelectionPointerCancel"
-                  @lostpointercapture="handleSelectionLostPointerCapture"
+                  @pointerdown="startSwitch"
+                  @pointermove="moveSwitch"
+                  @pointerup="finishSwitch"
+                  @pointercancel="cancelSwitch"
+                  @lostpointercapture="cancelSwitch"
+                  @keydown="switchKey"
                   @contextmenu.prevent
                 >
                   <span
                     class="upload-switcher__thumb"
-                    :style="selection_thumb_style"
+                    :style="{ '--switch-position': switchPosition }"
                     aria-hidden="true"
                   ></span>
 
                   <button
                     v-for="(option, index) in selection_options"
                     :key="option.value"
-                    :ref="(element) => setSelectionOptionRef(element, index)"
                     type="button"
                     class="upload-switcher__option"
-                    :class="{
-                      'is-active': selection_visual_value === option.value,
-                      'is-pointed':
-                        is_selection_interacting &&
-                        selection_pointer_value === option.value,
-                      'is-pending':
-                        is_selection_interacting &&
-                        selection_pointer_value === option.value &&
-                        selection_value !== option.value,
-                    }"
+                    :class="{ 'is-active': index === (switchPosition >= 0.5 ? 1 : 0) }"
                     :aria-pressed="selection_value === option.value"
-                    :disabled="isUploading"
-                    @click="handleSelectionClick($event, option.value)"
+                    :disabled="isUploading || creating"
+                    @click="!$event.detail && chooseSwitch($event.currentTarget.parentElement, index)"
                   >
                     {{ option.label }}
                   </button>
@@ -516,14 +533,19 @@
                     maxlength="255"
                     :aria-label="t('fileDisk.dirName')"
                     :placeholder="t('fileDisk.dirName')"
+                    :disabled="creating"
+                    :aria-invalid="Boolean(directoryNameError)"
+                    :aria-describedby="directoryNameError ? 'directory-name-error' : undefined"
+                    @keydown.enter="handleCreateEnter"
                   />
+                  <p v-if="directoryNameError" id="directory-name-error" role="alert" class="disk-simple-card__error">{{ directoryNameError }}</p>
 
                   <div class="upload-actions">
                     <button
                       type="button"
                       class="disk-dialog-button disk-dialog-button--accent upload-dialog-button notes-submit"
                       :aria-busy="creating"
-                      :disabled="new_dir_name.length === 0 || creating || !paths[path_level]"
+                      :disabled="!new_dir_name.trim() || !!directoryNameError || creating || !paths[path_level]"
                       @click="submitCreateDirectory"
                     >
                       {{ t('common.create') }}
@@ -746,7 +768,7 @@
                   {{ t('fileDisk.deleteTargetName') }}: {{ delete_target_name }}
                 </div>
 
-                <p class="disk-simple-card__hint disk-simple-card__hint--danger">{{ t(delete_dialog_type === 'file' ? 'fileDisk.deleteFilePrompt' : 'fileDisk.deleteDialogWarning') }}</p>
+                <p class="disk-simple-card__hint disk-simple-card__hint--danger">{{ t(delete_dialog_type !== 'directory' ? 'fileDisk.deleteFilePrompt' : 'fileDisk.deleteDialogWarning') }}</p>
               </div>
             </div>
 
@@ -756,7 +778,7 @@
                   {{ t('common.cancel') }}
                 </button>
                 <button type="button" class="disk-dialog-button disk-dialog-button--danger" @click="confirmDeleteDialog">
-                  {{ t(delete_dialog_type === 'file' ? 'fileDisk.deleteFile' : 'fileDisk.confirmDelete') }}
+                  {{ t(delete_dialog_type !== 'directory' ? 'fileDisk.deleteFile' : 'fileDisk.confirmDelete') }}
                 </button>
               </div>
             </div>
@@ -772,7 +794,7 @@ import { useBusyHint } from '@/utils/motion';
 import FileLibrary from './FileLibrary.vue';
 import modalFocus from '@/utils/modalFocus';
 import LoginReminder from '@/components/account/LoginReminder.vue';
-import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { computed, nextTick, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import $ from 'jquery';
@@ -797,10 +819,10 @@ export default {
       const nav = breadcrumbs.value;
       if (nav) nav.scrollLeft = nav.scrollWidth;
     }, { flush: 'post' });
-    let raw_directories = ref([]);
-    let raw_files = ref([]);
-    let directories = ref([]);
-    let files = ref([]);
+    const raw_directories = shallowRef([]);
+    const raw_files = shallowRef([]);
+    const directories = shallowRef([]);
+    const files = shallowRef([]);
     const SORT_KEYS = Object.freeze({
       NAME: 'name',
       CREATED: 'creation_time',
@@ -954,264 +976,84 @@ export default {
         ? t('fileDisk.uploadDialogCreateTitle')
         : t('fileDisk.uploadDialogUploadTitle')
     ));
-    const selection_option_refs = ref([]);
-    const createSelectionThumbStyle = (option = null) => {
-      if (!option) {
-        return {
-          width: '0px',
-          transform: 'translateX(0px)',
-        };
-      }
+    // Only commit a panel change on release. The thumb can move without unmounting either form.
+    const dragPosition = ref(null);
+    const switchPosition = computed(() => dragPosition.value ?? (selection_value.value === 'File' ? 1 : 0));
+    let drag = null;
 
-      return {
-        width: `${option.offsetWidth}px`,
-        transform: `translateX(${option.offsetLeft}px)`,
+    const chooseSwitch = (track, index) => {
+      if (isUploading.value || creating.value || drag) return;
+      selection_value.value = selection_options.value[index].value;
+      track.querySelectorAll('button')[index]?.focus({ preventScroll: true });
+    };
+
+    const cancelSwitch = event => {
+      if (!drag || (event?.pointerId != null && event.pointerId !== drag.id)) return;
+      const { track, id } = drag;
+      drag = null;
+      dragPosition.value = null;
+      if (track.hasPointerCapture(id)) track.releasePointerCapture(id);
+    };
+
+    const startSwitch = event => {
+      if (drag || isUploading.value || creating.value || !event.isPrimary || event.button !== 0) return;
+      const track = event.currentTarget;
+      const [left, right] = track.querySelectorAll('button');
+      const first = left.getBoundingClientRect();
+      const last = right.getBoundingClientRect();
+      const travel = last.left - first.left;
+      if (!travel) return;
+      const hit = event.clientX >= (first.right + last.left) / 2 ? 1 : 0;
+      track.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      drag = {
+        track, id: event.pointerId, x: event.clientX, y: event.clientY, hit, travel,
+        lastX: event.clientX, time: event.timeStamp, speed: 0,
       };
     };
 
-    /*
-    * committed / pointed / visual 三个状态严格分离：
-    *
-    * selection_value:
-    *   已经真正提交的卡片，只在 pointerup 或键盘 click 时改变。
-    *
-    * selection_pointer_value:
-    *   当前有效 Pointer 正指向的按钮。
-    *
-    * selection_visual_value:
-    *   Pointer 交互时跟随指针，否则回到真正已选中的卡片。
-    *
-    * 因此拖动时可以完整预览滑块和按钮状态，
-    * 但实际 Folder/File 内容直到松手后才切换。
-    */
-    const selection_pointer_value = ref('');
-
-    const selection_visual_value = computed(() => (
-      selection_pointer_value.value || selection_value.value
-    ));
-
-    const is_selection_interacting = computed(() => (
-      selection_pointer_value.value !== ''
-    ));
-    const setSelectionOptionRef = (element, index) => {
-      if (!element) {
-        selection_option_refs.value[index] = null;
-        return;
+    const moveSwitch = event => {
+      if (event.pointerId !== drag?.id) return;
+      const dx = event.clientX - drag.x;
+      if (dragPosition.value === null) {
+        const dy = Math.abs(event.clientY - drag.y);
+        if (dy > 7 && dy > Math.abs(dx)) return cancelSwitch(event);
+        if (Math.abs(dx) < 4) return;
       }
-
-      selection_option_refs.value[index] = element;
+      const dt = event.timeStamp - drag.time;
+      if (event.clientX !== drag.lastX && dt > 0) {
+        drag.speed = (event.clientX - drag.lastX) / dt;
+        drag.lastX = event.clientX;
+        drag.time = event.timeStamp;
+      }
+      const raw = drag.hit + dx / drag.travel;
+      const stop = Math.max(0, Math.min(1, raw));
+      // Saturating resistance at the ends keeps the thumb inside the padded track.
+      dragPosition.value = stop + 3 * Math.tanh((raw - stop) * drag.travel / 12) / drag.travel;
     };
 
-    const selection_thumb_style = ref(
-      createSelectionThumbStyle()
-    );
-
-    const updateSelectionThumb = () => {
-      const active_option_index =
-        selection_visual_value.value === 'File' ? 1 : 0;
-
-      selection_thumb_style.value =
-        createSelectionThumbStyle(
-          selection_option_refs.value[active_option_index]
-        );
-    };
-    let selection_thumb_sync_pending = false;
-    const scheduleSelectionThumbSync = () => {
-      if (selection_thumb_sync_pending) return;
-      selection_thumb_sync_pending = true;
-      nextTick(() => {
-        selection_thumb_sync_pending = false;
-        updateSelectionThumb();
-      });
+    const finishSwitch = event => {
+      if (event.pointerId !== drag?.id) return;
+      moveSwitch(event);
+      if (!drag) return;
+      const { hit, track, travel, speed, time } = drag;
+      const lead = event.timeStamp - time < 80 ? Math.max(-0.26, Math.min(0.26, speed * 70 / travel)) : 0;
+      const target = dragPosition.value === null ? hit : Number(dragPosition.value + lead >= 0.5);
+      cancelSwitch();
+      chooseSwitch(track, target);
     };
 
-    /*
-    * 滑块始终跟随当前视觉目标：
-    * 按住 / 拖动时跟 Pointer，
-    * 无交互时跟真正已选中的卡片。
-    */
-    watch(selection_visual_value, () => {
-      if (!upload_dialog_visible.value) return;
-      updateSelectionThumb();
-    });
-    const setSelectionValue = (value) => {
-      if (selection_value.value === value) return;
-      selection_value.value = value;
-      // 切换后原输入框会卸载。把焦点留在弹窗内，让 Tab 和 Esc 继续生效。
-      const index = selection_options.value.findIndex(option => option.value === value);
-      selection_option_refs.value[index]?.focus({ preventScroll: true });
+    const switchKey = event => {
+      if (drag && event.key === 'Escape') {
+        event.stopPropagation();
+        return cancelSwitch();
+      }
+      const index = { ArrowLeft: 0, ArrowRight: 1, Home: 0, End: 1 }[event.key];
+      if (index == null || event.altKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      chooseSwitch(event.currentTarget, index);
     };
 
-    /* ---------------------------------------------------------------- *
-    * Folder / File 胶囊 Pointer 状态机。
-    *
-    * PC 鼠标、触摸屏、手机和手写笔统一使用 Pointer Events。
-    *
-    * pointerdown:
-    *   只进入交互状态，不切换真实卡片。
-    *
-    * pointermove:
-    *   当前指向哪个按钮，哪个按钮立即获得视觉聚焦和下沉状态。
-    *
-    * pointerup:
-    *   以最终指向的按钮作为结果，此时才真正提交切换。
-    *
-    * pointercancel / lostpointercapture:
-    *   放弃本次交互，不修改真实选择。
-    *
-    * 原生 :active 不再承担任何交互视觉职责。
-    * ---------------------------------------------------------------- */
-    let selection_pointer_id = null;
-    const getSelectionSwitcher = () => (
-      selection_option_refs.value.find(Boolean)?.parentElement ?? null
-    );
-
-    const getSelectionDividerX = () => {
-      const [directory_option, file_option] =
-        selection_option_refs.value;
-
-      if (!directory_option || !file_option) {
-        return null;
-      }
-
-      const directory_rect =
-        directory_option.getBoundingClientRect();
-
-      const file_rect =
-        file_option.getBoundingClientRect();
-
-      return (
-        directory_rect.right +
-        file_rect.left
-      ) / 2;
-    };
-
-    const readSelectionAtX = (client_x) => {
-      const divider_x = getSelectionDividerX();
-
-      if (divider_x === null) {
-        return '';
-      }
-
-      return client_x < divider_x
-        ? 'Dir'
-        : 'File';
-    };
-    const releaseSelectionPointer = () => {
-      const pointer_id = selection_pointer_id;
-      const switcher = getSelectionSwitcher();
-      selection_pointer_id = null;
-      selection_pointer_value.value = '';
-      if (
-        pointer_id !== null &&
-        switcher?.hasPointerCapture?.(pointer_id)
-      ) {
-        switcher.releasePointerCapture(pointer_id);
-      }
-    };
-    const resetSelectionInteraction = () => {
-      releaseSelectionPointer();
-    };
-    const handleSelectionPointerDown = (event) => {
-      if (
-        isUploading.value ||
-        event.isPrimary === false ||
-        selection_pointer_id !== null
-      ) {
-        return;
-      }
-      if (
-        event.pointerType !== 'touch' &&
-        event.button !== 0
-      ) {
-        return;
-      }
-      const switcher = getSelectionSwitcher();
-      if (!switcher) {
-        return;
-      }
-      const next_value =
-        readSelectionAtX(event.clientX);
-      if (!next_value) {
-        return;
-      }
-      if (event.cancelable) {
-        event.preventDefault();
-      }
-      selection_pointer_id = event.pointerId;
-      selection_pointer_value.value = next_value;
-      try {
-        switcher.setPointerCapture?.(
-          event.pointerId
-        );
-      } catch {
-        /*
-        * 某些浏览器极端情况下可能拒绝 capture。
-        * 即便如此，当前交互状态仍可继续处理。
-        */
-      }
-    };
-    const handleSelectionPointerMove = (event) => {
-      if (
-        selection_pointer_id !== event.pointerId
-      ) {
-        return;
-      }
-
-      const next_value =
-        readSelectionAtX(event.clientX);
-
-      if (
-        !next_value ||
-        next_value === selection_pointer_value.value
-      ) {
-        return;
-      }
-
-      selection_pointer_value.value = next_value;
-    };
-
-    const handleSelectionPointerUp = (event) => {
-      if (
-        selection_pointer_id !== event.pointerId
-      ) {
-        return;
-      }
-      const final_value =
-        readSelectionAtX(event.clientX) ||
-        selection_pointer_value.value;
-      if (final_value) {
-        selection_pointer_value.value = final_value;
-        setSelectionValue(final_value);
-      }
-      releaseSelectionPointer();
-    };
-    const handleSelectionPointerCancel = (event) => {
-      if (
-        selection_pointer_id !== event.pointerId
-      ) {
-        return;
-      }
-      resetSelectionInteraction();
-    };
-    const handleSelectionLostPointerCapture = (event) => {
-      if (
-        selection_pointer_id !== event.pointerId
-      ) {
-        return;
-      }
-      selection_pointer_id = null;
-      selection_pointer_value.value = '';
-    };
-    const handleSelectionClick = (event, value) => {
-      if (
-        event.detail !== 0 ||
-        isUploading.value
-      ) {
-        return;
-      }
-      setSelectionValue(value);
-    };
     const rename_dialog_title = computed(() => (
       rename_dialog_type.value === 'directory'
         ? t('fileDisk.changeDirectoryTitle')
@@ -1277,46 +1119,23 @@ export default {
       return Number.isFinite(fallbackTimestamp) ? fallbackTimestamp : Number.NEGATIVE_INFINITY;
     }
 
-    const sortEntriesByName = (entries, direction) => (
-      [...entries]
-        .map((entry) => ({
-          entry,
-          name: String(entry?.name ?? ''),
-          id: entry?.id,
-        }))
-        .sort((left, right) => {
-          const name_result = getNameCollator().compare(left.name, right.name);
-          if (name_result !== 0) {
-            return getDirectionalResult(name_result, direction);
-          }
-          return compareIdentifiers(left.id, right.id);
-        })
-        .map(({ entry }) => entry)
-    )
+    const sortEntriesByName = (entries, direction) => {
+      const compare = getNameCollator().compare;
+      return [...entries].sort((left, right) =>
+        getDirectionalResult(compare(left.name, right.name), direction) || compareIdentifiers(left.id, right.id)
+      );
+    };
 
-    const sortFilesByTime = (entries, sort_key, direction) => (
-      [...entries]
-        .map((entry) => ({
-          entry,
-          timestamp: normalizeTimestamp(entry?.[sort_key]),
-          name: String(entry?.name ?? ''),
-          id: entry?.id,
-        }))
-        .sort((left, right) => {
-          const time_result = compareNumbers(left.timestamp, right.timestamp);
-          if (time_result !== 0) {
-            return getDirectionalResult(time_result, direction);
-          }
-
-          const name_result = getNameCollator().compare(left.name, right.name);
-          if (name_result !== 0) {
-            return name_result;
-          }
-
-          return compareIdentifiers(left.id, right.id);
-        })
-        .map(({ entry }) => entry)
-    )
+    const sortFilesByTime = (entries, key, direction) => {
+      const compare = getNameCollator().compare;
+      return entries.map(entry => ({ entry, timestamp: normalizeTimestamp(entry[key]) }))
+        .sort((left, right) =>
+          getDirectionalResult(compareNumbers(left.timestamp, right.timestamp), direction)
+          || compare(left.entry.name, right.entry.name)
+          || compareIdentifiers(left.entry.id, right.entry.id)
+        )
+        .map(({ entry }) => entry);
+    };
 
     const applyCurrentSort = () => {
       directories.value = sortEntriesByName(raw_directories.value, directory_sort_direction.value);
@@ -1591,13 +1410,20 @@ export default {
       upload_dialog_visible.value = false;
     }
 
-    const validateRenameValue = (type, value) => {
-      if (value === '') return t('fileDisk.emptyText')
-      if (type === 'directory' && (value === 'root' || value === 'root_parent')) {
-        return t('fileDisk.invalidDirectoryName')
+    const validateName = (type, input) => {
+      const value = input.trim();
+      if (!value) return t('fileDisk.emptyText');
+      if (value.length > 100) return t('fileDisk.nameTooLong');
+      if (value === '.' || value === '..' || /[/\\*?]/.test(value)
+        || [...value].some(c => c.charCodeAt(0) < 32 || (c.charCodeAt(0) >= 127 && c.charCodeAt(0) <= 159))) {
+        return t('fileDisk.invalidName');
       }
-      return ''
-    }
+      if (type === 'directory' && (value.toLowerCase() === 'root' || value === 'root_parent')) {
+        return t('fileDisk.invalidDirectoryName');
+      }
+      return '';
+    };
+    const directoryNameError = computed(() => new_dir_name.value && validateName('directory', new_dir_name.value));
 
     const renameRevision = ref('');
     const openRenameDialog = (type, id, name, revision = '') => {
@@ -1689,7 +1515,10 @@ export default {
         success(resp) {
           if (resp.error_message === 'success' || resp.error_message === 'success_oss_error') {
             if (Number(store.state.reading.file_id) === Number(id)) {
-              store.commit('setReadingFileName', value.trim());
+              store.commit('setReadingFileName', value);
+              const dot = value.lastIndexOf('.');
+              const type = dot < 0 ? '' : value.slice(dot + 1).toLowerCase();
+              store.commit('setReadingFileType', type.length <= 20 ? type : '');
             }
             if (resp.error_message === 'success') ElMessage.success(t('fileDisk.renamed'));
             else ElMessage.warning(resp.warning_message);
@@ -1711,8 +1540,10 @@ export default {
     }
 
     const confirmRenameDialog = () => {
-      const value = rename_draft.value;
-      const validationMessage = validateRenameValue(rename_dialog_type.value, value);
+      if (!rename_dialog_visible.value) return;
+      const value = rename_draft.value.trim();
+      if (value === rename_original_name.value) return closeRenameDialog();
+      const validationMessage = validateName(rename_dialog_type.value, value);
 
       if (validationMessage) {
         rename_validation_message.value = validationMessage;
@@ -1755,6 +1586,7 @@ export default {
     } = createBackdropPointerGuard(delete_backdrop_pointer_id, closeDeleteDialog);
 
     const resetDeleteDialogState = () => {
+      deleteRevision.value = '';
       delete_dialog_type.value = 'directory';
       delete_target_id.value = null;
       delete_target_name.value = '';
@@ -1767,6 +1599,7 @@ export default {
     }
 
     const confirmDeleteDialog = () => {
+      if (!delete_dialog_visible.value) return;
       const targetType = delete_dialog_type.value;
       const targetId = delete_target_id.value;
       closeDeleteDialog();
@@ -1774,36 +1607,37 @@ export default {
       if (targetType === 'directory') {
         submitDeleteDirectory(targetId);
       } else {
-        moveToTrash(targetId, deleteRevision.value);
+        moveToTrash(targetType === 'batch' ? selectedFiles() : [{ id: targetId, revision: deleteRevision.value }]);
       }
     }
 
+    const handleCreateEnter = event => {
+      if (event.isComposing || event.keyCode === 229 || event.repeat) return;
+      event.preventDefault();
+      submitCreateDirectory();
+    };
+
     const submitCreateDirectory = () => {
-      if (creating.value) return;
+      const parent = getCurrentPath();
+      const draft = new_dir_name.value;
+      if (creating.value || !parent || !draft.trim() || directoryNameError.value) return;
       creating.value = true;
       $.ajax({
         complete() { creating.value = false; },
-        url: `${BASE_URL}/api/directory/create/`,
-        type: "POST",
-        data: {
-          name: new_dir_name.value,
-          parent_id: paths.value[path_level.value].id,
-          language: getCurrentLanguage(),
+        url: BASE_URL + '/api/directory/create/',
+        type: 'POST',
+        data: { name: draft.trim(), parent_id: parent.id, language: getCurrentLanguage() },
+        success(resp) {
+          if (!mounted) return;
+          if (resp.error_message !== 'success') return ElMessage.error(resp.error_message);
+          if (parent.id === getCurrentPath()?.id) {
+            if (new_dir_name.value === draft) new_dir_name.value = '';
+            refreshCurrentDirectory();
+          }
         },
-        success(resp){
-            if(resp.error_message !== 'success'){
-                ElMessage({
-                  message: resp.error_message,
-                  type: 'error',
-                })
-            }else{
-              refreshCurrentDirectory();
-            }
-        },
-        error: showHttpError
-     })
-     new_dir_name.value = '';
-    }
+        error: showHttpError,
+      });
+    };
 
     const submitDeleteDirectory = (id) => {
       $.ajax({
@@ -1831,25 +1665,93 @@ export default {
      })
     }
 
-    const moveToTrash = (id, revision) => {
+    const selecting = ref(false);
+    const chosen = ref(new Set());
+    const batchStatus = ref('');
+    const moving = ref(false);
+    let downloadAbort;
+    const selectedFiles = () => files.value.filter(file => chosen.value.has(file.id));
+    const startSelection = async () => {
+      locatedId.value = null;
+      selecting.value = true;
+      await nextTick();
+      document.querySelector('.batch-toolbar button')?.focus({ preventScroll: true });
+    };
+    let lastSelectedId = null;
+    const toggleFile = (id, range) => {
+      const add = !chosen.value.has(id);
+      const toggle = key => add ? chosen.value.add(key) : chosen.value.delete(key);
+      if (range && lastSelectedId !== null) {
+        const start = files.value.findIndex(file => file.id === lastSelectedId);
+        const end = files.value.findIndex(file => file.id === id);
+        if (start >= 0 && end >= 0) {
+          for (let i = Math.min(start, end); i <= Math.max(start, end); i++) toggle(files.value[i].id);
+        }
+      } else {
+        toggle(id);
+      }
+      lastSelectedId = id;
+    };
+    const toggleAll = () => {
+      lastSelectedId = null;
+      chosen.value = chosen.value.size === files.value.length ? new Set() : new Set(files.value.map(file => file.id));
+    };
+    const handleSelectionKey = event => {
+      if (!selecting.value || event.isComposing || event.defaultPrevented) return;
+      if (event.key === 'Escape') exitSelection();
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a' && !batchStatus.value) {
+        event.preventDefault();
+        if (chosen.value.size !== files.value.length) toggleAll();
+      }
+    };
+    const exitSelection = () => {
+      if (moving.value) return;
+      if (downloadAbort) {
+        downloadAbort.abort();
+        return;
+      }
+      lastSelectedId = null;
+      chosen.value.clear();
+      selecting.value = false;
+    };
+    watch(raw_files, () => {
+      if (delete_dialog_visible.value && delete_dialog_type.value === 'batch') closeDeleteDialog();
+      if (downloadAbort) chosen.value.clear();
+      else exitSelection();
+    });
+
+    const moveToTrash = async (targets) => {
+      if (moving.value || !targets.length) return;
       const owner = store.state.user.username;
-      $.ajax({
-        url: `${BASE_URL}/api/file/trash/`,
-        type: 'POST',
-        data: { id, revision, language: getCurrentLanguage() },
-        success(resp) {
-          if (!is_logined.value || owner !== store.state.user.username) return;
-          if (resp.error_message !== 'success') {
-            ElMessage.error(resp.error_message);
-          } else {
-            if (Number(store.state.reading.file_id) === Number(id)) store.dispatch('cleanReadingInfo');
-            ElMessage.success(t('library.moved'));
-          }
-          if (mounted) refreshCurrentDirectory();
-        },
-        error: showHttpError,
-      });
-    }
+      const valid = () => is_logined.value && owner === store.state.user.username;
+      moving.value = true;
+      batchStatus.value = t('library.working');
+      let moved = 0;
+      try {
+        while (moved < targets.length && valid()) {
+          const batch = targets.slice(moved, moved + 200);
+          const single = targets.length === 1;
+          const data = single ? { id: batch[0].id, revision: batch[0].revision }
+            : { items: batch.map(file => file.id + ':' + file.revision).join(',') };
+          const resp = await $.ajax({
+            url: BASE_URL + (single ? '/api/file/trash/' : '/api/file/trash-batch/'),
+            type: 'POST', data: { ...data, language: getCurrentLanguage() },
+          });
+          if (!valid()) return;
+          if (resp.error_message !== 'success') throw new Error(resp.error_message);
+          if (batch.some(file => file.id === Number(store.state.reading.file_id))) store.dispatch('cleanReadingInfo');
+          moved += batch.length;
+        }
+        if (valid()) ElMessage.success(t('library.moved'));
+      } catch (error) {
+        if (valid()) ElMessage.error(moved ? t('library.partial', { count: moved })
+          : error.message || getHttpErrorMessage(t, error.status));
+      } finally {
+        moving.value = false;
+        batchStatus.value = '';
+        if (mounted && valid()) refreshCurrentDirectory();
+      }
+    };
 
     const syncBreadcrumbs = (listing) => {
       if (listing.paths?.length) {
@@ -1865,7 +1767,7 @@ export default {
       locatedId.value = id;
       clearTimeout(highlightTimer);
       await nextTick();
-      const row = document.querySelector(`[data-disk-file="${id}"]`);
+      const row = document.querySelector(`[data-disk-item="${id}"]`);
       row?.scrollIntoView({ block: 'center', inline: 'nearest' });
       row?.querySelector('.entry-name')?.focus({ preventScroll: true });
       highlightTimer = setTimeout(() => { locatedId.value = null; }, 3200);
@@ -1983,40 +1885,24 @@ export default {
         rename_validation_message.value = '';
       }
     })
-    // 滑块尺寸由 selection_visual_value 驱动。
-    // 这里负责弹窗首次打开时测量，以及关闭时彻底清理 Pointer 状态。
-    watch(upload_dialog_visible, (visible) => {
-      if (visible) {
-        scheduleSelectionThumbSync();
-        return;
-      }
-      resetSelectionInteraction();
-      selection_option_refs.value = [];
-      selection_thumb_style.value =
-        createSelectionThumbStyle();
-    })
-    watch(() => selection_options.value.map((option) => option.label).join('|'), () => {
-      if (!upload_dialog_visible.value) return;
-      scheduleSelectionThumbSync();
-    })
-
-    const handleWindowResize = () => {
-      if (!upload_dialog_visible.value) return;
-      updateSelectionThumb();
-    };
+    watch([upload_dialog_visible, isUploading, creating], () => cancelSwitch());
     onMounted(() => {
       judgeDiskOrToLogin();
       if (typeof window !== 'undefined') {
-        window.addEventListener('resize', handleWindowResize);
+        window.addEventListener('resize', cancelSwitch);
+        window.addEventListener('blur', cancelSwitch);
       }
     })
     let mounted = true;
     onBeforeUnmount(() => {
       mounted = false;
+      downloadAbort?.abort();
       clearTimeout(highlightTimer);
       abortActiveDirectoryRequest();
       if (typeof window !== 'undefined') {
-        window.removeEventListener('resize', handleWindowResize);
+        cancelSwitch();
+        window.removeEventListener('resize', cancelSwitch);
+        window.removeEventListener('blur', cancelSwitch);
       }
       if (typeof document !== 'undefined') {
         document.body.classList.remove('disk-modal-open');
@@ -2620,62 +2506,82 @@ export default {
         });
     }
 
-    const getFileURL = (id) => {
-      return new Promise((resolve, reject) => {
-        $.ajax({
-          url: `${BASE_URL}/api/file/url/`,
-          type: "POST",
-          data: {
-            id,
-            language: getCurrentLanguage(),
-          },
-          success(resp) {
-            if (resp.error_message !== 'success') {
-              reject(
-                new Error(
-                  resp.error_message ||
-                  t('common.unknownError')
-                )
-              );
-              return;
-            }
-            resolve(resp.url);
-          },
-          error(resp) {
-            reject(
-              new Error(
-                getHttpErrorMessage(
-                  t,
-                  resp.status
-                )
-              )
-            );
-          }
-        })
-      })
-    }
+    const getFileURL = async (id, revision, signal) => {
+      signal?.throwIfAborted();
+      const request = $.ajax({
+        url: BASE_URL + '/api/file/url/', type: 'POST',
+        data: { id, revision, language: getCurrentLanguage() },
+      });
+      const abort = () => request.abort();
+      signal?.addEventListener('abort', abort, { once: true });
+      let resp;
+      try {
+        resp = await request;
+      } catch (error) {
+        throw new Error(getHttpErrorMessage(t, error.status));
+      } finally {
+        signal?.removeEventListener('abort', abort);
+      }
+      if (resp.error_message !== 'success' || !resp.url) throw new Error(resp.error_message || t('common.unknownError'));
+      return resp.url;
+    };
 
-    const downloadFile = async (id, file_name) => {
-        try {
-            const a = document.createElement('a');
-            a.href = await getFileURL(id);
-            a.download = file_name;
-            a.rel = 'noopener noreferrer';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            ElMessage.info(
-              t('fileDisk.downloadStarted')
-            );
-          } catch (error) {
-            ElMessage.error(
-              error?.message ||
-              t('common.networkError')
-            );
+    const saveLink = (url, filename) => {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    };
+
+    const downloadFile = async (id, name, revision) => {
+      try {
+        saveLink(await getFileURL(id, revision), name);
+        ElMessage.info(t('fileDisk.downloadStarted'));
+      } catch (error) {
+        ElMessage.error(error.message || t('common.networkError'));
+      }
+    };
+
+    const downloadSelection = async () => {
+      const targets = selectedFiles();
+      if (!targets.length || batchStatus.value) return;
+      if (targets.length === 1) {
+        const file = targets[0];
+        return downloadFile(file.id, file.name, file.revision);
+      }
+      const controller = new AbortController();
+      downloadAbort = controller;
+      batchStatus.value = t('library.working');
+      try {
+        const filename = 'Notes.zip';
+        const handle = await window.showSaveFilePicker?.({ suggestedName: filename,
+          types: [{ description: 'ZIP', accept: { 'application/zip': ['.zip'] } }] });
+        const { writeZip } = await import('./batchDownload');
+        const blob = await writeZip(targets, handle, controller.signal, getFileURL, current => {
+          batchStatus.value = t('library.packing', { current, total: targets.length });
+        }, t('library.tooLarge'));
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          saveLink(url, filename);
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
         }
-    }
+        ElMessage.success(t('fileDisk.downloadStarted'));
+      } catch (error) {
+        if (!controller.signal.aborted && error.name !== 'AbortError') {
+          ElMessage.error(error.name === 'Error' && error.message ? error.message : t('library.zipFailed'));
+        }
+      } finally {
+        downloadAbort = null;
+        batchStatus.value = '';
+        if (!chosen.value.size) exitSelection();
+      }
+    };
 
     return{
+      selecting, startSelection, handleSelectionKey, chosen, moving, batchStatus, toggleFile, toggleAll, exitSelection, downloadSelection,
       libraryMode, locatedId, showLocated, refreshCurrentDirectory, releaseDiskModalBodyLockIfIdle,
       t,
       is_logined,
@@ -2701,7 +2607,7 @@ export default {
       directory_feedback_message,
       directory_feedback_detail,
       directory_feedback_tone,
-      new_dir_name,
+      new_dir_name, directoryNameError, handleCreateEnter,
       show_upload_progress,
       upload_dialog_visible,
       upload_dialog_title,
@@ -2724,19 +2630,8 @@ export default {
       resetDeleteBackdropPointer,
       selection_value,
       selection_options,
-      selection_visual_value,
-      selection_pointer_value,
-      is_selection_interacting,
-      selection_thumb_style,
-      setSelectionOptionRef,
-      setSelectionValue,
+      dragPosition, switchPosition, startSwitch, moveSwitch, finishSwitch, cancelSwitch, switchKey, chooseSwitch,
       is_upload_idle,
-      handleSelectionPointerDown,
-      handleSelectionPointerMove,
-      handleSelectionPointerUp,
-      handleSelectionPointerCancel,
-      handleSelectionLostPointerCapture,
-      handleSelectionClick,
       displayPathName,
       elFileList,
       percentage,
@@ -2798,6 +2693,41 @@ div.content-field.login-reminder-field {
 .disk-card-body {
   padding: 0;
 }
+
+.batch-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-card-strong);
+  border-radius: 14px;
+  padding: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-primary);
+  font-size: .9rem;
+}
+.batch-toolbar strong { margin-inline-end: auto; }
+.batch-toolbar button {
+  background: var(--surface-accent);
+  color: var(--text-accent);
+  border: 0;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+.batch-toolbar button.danger { color: var(--danger); background: var(--surface-soft); }
+.batch-toolbar button:disabled, .entry-name:disabled { opacity: .55; }
+.batch-check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 21px;
+  height: 21px;
+  border: 1px solid var(--text-secondary);
+  border-radius: 6px;
+}
+[aria-pressed="true"] .batch-check { background: var(--accent); border-color: var(--accent); color: white; }
 
 .disk-toolbar {
   display: flex;
@@ -3247,11 +3177,12 @@ div.content-field.login-reminder-field {
 }
 
 .upload-switcher {
+  --switch-gap: 4px;
   position: relative;
   display: inline-flex;
   align-items: center;
   align-self: center;
-  gap: 4px;
+  gap: var(--switch-gap);
   padding: 4px;
   border: 1px solid
     color-mix(
@@ -3274,21 +3205,20 @@ div.content-field.login-reminder-field {
       transparent
     );
 
-  /*
-   * Pointer Events 统一管理鼠标 / Touch / Pen。
-   * 不允许文本选择、页面手势或 iOS 长按高亮参与交互。
-   */
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
 }
 
 .upload-switcher__thumb {
   position: absolute;
   top: 4px;
   bottom: 4px;
-  left: 0;
+  left: 4px;
+  width: calc((100% - 8px - var(--switch-gap)) / 2);
+  transform: translateX(calc(var(--switch-position) * (100% + var(--switch-gap))));
+  transition: transform var(--dur-panel) var(--ease-out);
   border-radius: 999px;
   background:
     color-mix(
@@ -3312,9 +3242,7 @@ div.content-field.login-reminder-field {
   pointer-events: none;
 }
 
-.upload-switcher:not(.is-interacting):focus-within .upload-switcher__thumb {
-  transition: transform var(--dur-state) var(--ease-move);
-}
+.upload-switcher.is-interacting .upload-switcher__option { cursor: grabbing; }
 
 .upload-switcher.is-interacting .upload-switcher__thumb {
   transition: none;
@@ -3340,55 +3268,15 @@ div.content-field.login-reminder-field {
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
 }
 
-/*
- * 当前视觉目标。
- *
- * 无 Pointer 交互时 = 已选中按钮；
- * 按住 / 拖动时 = 当前 Pointer 指向按钮。
- */
 .upload-switcher__option.is-active {
   color: var(--text-primary);
   background: transparent;
   box-shadow: none;
 }
 
-/*
- * Pointer 正指向谁，谁下沉。
- *
- * 不再使用浏览器原生 :active，
- * 因此从 Folder 拖到 File 后，
- * 下沉状态会立即跟随到 File，
- * 不会继续黏在最初按下的按钮上。
- */
-
-.upload-switcher__option.is-pointed {
-  transform: var(--press);
-  opacity: .84;
-  transition: none;
-}
-
-/*
- * 当前正指向一个尚未真正提交的按钮。
- * 这是“待选中 + 聚焦”状态，
- * 与普通未选中状态明确区分。
- */
-.upload-switcher__option.is-pending {
-  color: var(--text-accent);
-  background:
-    color-mix(
-      in srgb,
-      var(--accent) 10%,
-      transparent
-    );
-}
-
-/*
- * PC 只有真正支持 hover 的精细指针设备才显示 hover。
- * Pointer 按住期间彻底停用 hover，避免它与拖动状态竞争。
- */
 @media (hover: hover) and (pointer: fine) {
   .upload-switcher:not(.is-interacting)
     .upload-switcher__option:not(.is-active):hover {
@@ -3946,7 +3834,7 @@ div.content-field.login-reminder-field {
   .upload-dialog__shell { gap: 10px; }
   .disk-simple-card--upload { gap: 8px; }
 
-  .upload-switcher { gap: 2px; }
+  .upload-switcher { --switch-gap: 2px; }
   .upload-switcher__option {
     min-width: 4.5rem;
     margin-block: -5px;
@@ -3955,7 +3843,6 @@ div.content-field.login-reminder-field {
     border-block: 5px solid transparent;
     background-clip: padding-box;
   }
-  .upload-switcher .upload-switcher__option.is-pending { background-clip: padding-box; }
 
   .upload-actions {
     gap: 2px;
@@ -4142,7 +4029,14 @@ div.content-field.login-reminder-field {
   .page-actions { gap: 0; }
 }
 
-.entry-card.entry-card--file.located {
+.selecting .entry-card--file .entry-row { position: relative; user-select: none; }
+.selecting .entry-card--file .entry-name::after { content: ''; position: absolute; inset: 0; }
+@media (min-width: 992px) {
+  .selecting .entry-row { grid-template-columns: minmax(0, 1.8fr) var(--entry-meta-width) var(--entry-meta-width); }
+}
+.entry-card.located .entry-row { background: var(--surface-accent); }
+.entry-card.located {
+  border-radius: 12px;
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   background: var(--surface-accent);

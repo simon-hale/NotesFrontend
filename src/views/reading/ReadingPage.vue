@@ -965,17 +965,12 @@ export default {
 
           return;
         }
-      } catch (error) {
+      } catch {
         if (
           requestToken !== previewLoadToken
         ) {
           return;
         }
-
-        console.error(
-          'Preview loader failed:',
-          error
-        );
 
         setPreviewError(
           t('reading.previewLoadFailed')

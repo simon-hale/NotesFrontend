@@ -12,6 +12,7 @@
     "@vue-office/docx": "^1.6.3",
     "@vue-office/excel": "^1.7.14",
     "@vue-office/pptx": "^1.0.1",
+    "@zip.js/zip.js": "^2.31.0",
     "ali-oss": "^6.23.0",
     "bootstrap": "^5.3.8",
     "core-js": "^3.49.0",
@@ -38,6 +39,7 @@
     "@vue/cli-plugin-router": "~5.0.0",
     "@vue/cli-plugin-vuex": "~5.0.0",
     "@vue/cli-service": "~5.0.0",
+    "autoprefixer": "^10.4.23",
     "eslint": "^7.32.0",
     "eslint-plugin-vue": "^8.0.3"
   },
