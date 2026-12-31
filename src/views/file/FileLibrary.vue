@@ -277,7 +277,7 @@ button:focus-visible, .search-box:focus-within { outline: 2px solid var(--accent
 input { width: 100%; min-width: 0; height: 46px; outline: none; border: 0; background: transparent; color: var(--text-primary); }
 .hint, .status { text-align: center; color: var(--text-secondary); font-size: .9rem; padding: 18px 0; }
 .hint { margin: auto; }
-.results, .group { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.results, .split .group { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; flex: 1; }
 .group { padding: 3px; }
 article { display: flex; align-items: center; gap: 10px; background: var(--surface-card-muted); border-radius: 15px; margin-bottom: 8px; padding: 12px; }
