@@ -323,8 +323,7 @@
                 <div v-if="!selecting" class="entry-actions entry-actions--header">{{ t('common.actions') }}</div>
               </div>
 
-              <div v-for="directory in directories" :key="'directory-' + directory.id" class="entry-card entry-card--directory"
-                :data-disk-item="'directory-' + directory.id" :class="{ located: locatedId === 'directory-' + directory.id }">
+              <div v-for="directory in directories" :key="'directory-' + directory.id" class="entry-card entry-card--directory">
                 <div class="entry-row">
                   <button
                     type="button"
@@ -995,6 +994,13 @@ export default {
       if (track.hasPointerCapture(id)) track.releasePointerCapture(id);
     };
 
+    const positionSwitch = x => {
+      const raw = (x - drag.origin) / drag.travel;
+      const stop = Math.max(0, Math.min(1, raw));
+      // Saturating resistance at the ends keeps the thumb inside the padded track.
+      dragPosition.value = stop + 3 * Math.tanh((raw - stop) * drag.travel / 12) / drag.travel;
+    };
+
     const startSwitch = event => {
       if (drag || isUploading.value || creating.value || !event.isPrimary || event.button !== 0) return;
       const track = event.currentTarget;
@@ -1003,22 +1009,23 @@ export default {
       const last = right.getBoundingClientRect();
       const travel = last.left - first.left;
       if (!travel) return;
-      const hit = event.clientX >= (first.right + last.left) / 2 ? 1 : 0;
       track.setPointerCapture(event.pointerId);
       event.preventDefault();
       drag = {
-        track, id: event.pointerId, x: event.clientX, y: event.clientY, hit, travel,
-        lastX: event.clientX, time: event.timeStamp, speed: 0,
+        track, id: event.pointerId, origin: (first.left + first.right) / 2, travel,
+        lastX: event.clientX, y: event.clientY, moved: false, time: event.timeStamp, speed: 0,
       };
+      positionSwitch(event.clientX);
     };
 
     const moveSwitch = event => {
       if (event.pointerId !== drag?.id) return;
-      const dx = event.clientX - drag.x;
-      if (dragPosition.value === null) {
+      if (!drag.moved) {
+        const dx = Math.abs(event.clientX - drag.lastX);
         const dy = Math.abs(event.clientY - drag.y);
-        if (dy > 7 && dy > Math.abs(dx)) return cancelSwitch(event);
-        if (Math.abs(dx) < 4) return;
+        if (dy > 7 && dy > dx) return cancelSwitch(event);
+        if (dx < 4) return;
+        drag.moved = true;
       }
       const dt = event.timeStamp - drag.time;
       if (event.clientX !== drag.lastX && dt > 0) {
@@ -1026,19 +1033,16 @@ export default {
         drag.lastX = event.clientX;
         drag.time = event.timeStamp;
       }
-      const raw = drag.hit + dx / drag.travel;
-      const stop = Math.max(0, Math.min(1, raw));
-      // Saturating resistance at the ends keeps the thumb inside the padded track.
-      dragPosition.value = stop + 3 * Math.tanh((raw - stop) * drag.travel / 12) / drag.travel;
+      positionSwitch(event.clientX);
     };
 
     const finishSwitch = event => {
       if (event.pointerId !== drag?.id) return;
       moveSwitch(event);
       if (!drag) return;
-      const { hit, track, travel, speed, time } = drag;
+      const { track, travel, speed, time } = drag;
       const lead = event.timeStamp - time < 80 ? Math.max(-0.26, Math.min(0.26, speed * 70 / travel)) : 0;
-      const target = dragPosition.value === null ? hit : Number(dragPosition.value + lead >= 0.5);
+      const target = Number(dragPosition.value + lead >= 0.5);
       cancelSwitch();
       chooseSwitch(track, target);
     };
@@ -1766,6 +1770,7 @@ export default {
       libraryMode.value = '';
       locatedId.value = id;
       clearTimeout(highlightTimer);
+      if (id === null) return;
       await nextTick();
       const row = document.querySelector(`[data-disk-item="${id}"]`);
       row?.scrollIntoView({ block: 'center', inline: 'nearest' });
@@ -3275,19 +3280,6 @@ div.content-field.login-reminder-field {
   color: var(--text-primary);
   background: transparent;
   box-shadow: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .upload-switcher:not(.is-interacting)
-    .upload-switcher__option:not(.is-active):hover {
-    color: var(--text-accent);
-    background:
-      color-mix(
-        in srgb,
-        var(--accent) 8%,
-        var(--surface-soft-hover)
-      );
-  }
 }
 
 .upload-switcher__option:focus {

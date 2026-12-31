@@ -30,7 +30,7 @@ npm run build
 - In the upload dialog, tap or drag between **Folder** and **File**. Arrow keys, Home and End also work. A canceled drag keeps the current form.
 - Choose **Select files** in the disk toolbar. Shift-click to select a range, use Ctrl+A or ⌘A to select all files in the current folder, and press Escape to leave selection mode. Moving to Trash requires confirmation. Selections larger than 200 files are processed in successive transactions.
 - One file downloads directly. Multiple files are streamed from OSS into a ZIP in the browser. Keep the disk page open until packing finishes. Browsers without a save picker buffer at most 256 MiB per archive. The existing OSS CORS rules for preview GET requests are reused.
-- Search shows files and folders together, with separate results from Trash. Select a result to highlight it in its parent folder. Space-separated keywords, ordered abbreviations and minor typos in longer words are supported. Each group loads up to 24 items at a time.
+- Search lists files and folders together and shows Trash separately. A folder opens directly. A file is highlighted in its parent folder. Search supports space-separated keywords, ordered abbreviations, pinyin, pinyin initials and minor typos in longer words. Each group loads up to 24 items at a time.
 - Moving a file to Trash keeps its contents. Restore opens its destination and highlights the file. Missing folders are rebuilt and existing files are preserved.
 - If another device deletes the open directory, refresh shows an error. Choose Home to reload the root.
 - **Restore all** and **Empty Trash** apply to all pages and require confirmation. If the contents change, check the new count and confirm again. Permanent deletion and account deletion cannot be undone.

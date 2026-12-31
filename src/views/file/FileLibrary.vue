@@ -40,7 +40,9 @@
               <small v-if="item.deletedAt">{{ item.deletedAt }}</small>
             </component>
             <div class="actions">
-              <button v-if="group.scope === 'disk'" :disabled="busy" @click="locate(item)">{{ t('library.locate') }}</button>
+              <button v-if="group.scope === 'disk'" :disabled="busy" @click="locate(item)">
+                {{ t(item.directory ? 'library.open' : 'library.locate') }}
+              </button>
               <template v-else>
                 <button :disabled="busy" @click="restore(item)">{{ t('library.restore') }}</button>
                 <button v-if="!searching" class="purge" :disabled="busy" @click="ask(item)">{{ t('library.purge') }}</button>
@@ -184,17 +186,20 @@ async function run(action) {
 }
 
 // Verify the target and its breadcrumbs in one listing before changing the disk.
-async function openParent(item) {
-  const listing = check(await post('directory/id', { parent_id: item.parentId }));
-  const rows = item.directory ? listing.directories : listing.files;
-  if (listing.paths?.at(-1)?.id !== item.parentId || !rows?.some(row => row.id === item.id)) {
+async function openResult(item) {
+  const directoryId = item.directory ? item.id : item.parentId;
+  const listing = check(await post('directory/id', { parent_id: directoryId }));
+  const found = item.directory
+    ? listing.paths?.at(-2)?.id === item.parentId
+    : listing.files?.some(file => file.id === item.id);
+  if (listing.paths?.at(-1)?.id !== directoryId || !found) {
     throw new Error(t('library.changed'));
   }
-  if (!disposed) emit('located', listing, itemKey(item));
+  if (!disposed) emit('located', listing, item.directory ? null : itemKey(item));
 }
 
 function locate(item) {
-  run(() => openParent(item));
+  run(() => openResult(item));
 }
 
 function restore(item) {
@@ -203,7 +208,7 @@ function restore(item) {
     if (disposed) return;
     ElMessage.success(t('library.restored', { name: restored.name }));
     try {
-      await openParent(restored);
+      await openResult(restored);
     } catch {
       if (!disposed) emit('refresh');
       throw new Error(t('library.restoredRefresh'));
